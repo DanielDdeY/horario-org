@@ -189,8 +189,13 @@ leerConfiguracion c (PeriodoId p) = do
       dias <- query c "SELECT dia FROM configuracion_dias WHERE periodo_id = ? ORDER BY orden" (Only p)
       diasDominio <- mapM (diaSeguro . fromOnly) dias
       rs <- query c "SELECT inicio_min, fin_min FROM configuracion_recesos WHERE periodo_id = ? ORDER BY orden" (Only p)
+      planes <- query c "SELECT datos_json FROM organizacion_docente WHERE periodo_id = ?" (Only p)
+      plan <- case planes of
+        [] -> pure Nothing
+        Only texto : _ -> Just <$> either (corrupto . Text.pack) pure
+          (eitherDecodeStrict (TE.encodeUtf8 texto) >>= parseEither organizacionDeJson)
       pure (Just (Configuracion (PeriodoId p) diasDominio (Intervalo inicio fin) t
-        [Intervalo i f | (i, f) <- rs] (Pesos hueco pisoP edificioP estabilidad) tolerancia consecutivo tiempo))
+        [Intervalo i f | (i, f) <- rs] (Pesos hueco pisoP edificioP estabilidad) tolerancia consecutivo tiempo plan))
 
 -- | Contexto completo del período, o 'Nothing' si el período no tiene configuración.
 -- Las sesiones cerradas no forman parte del contexto.

@@ -26,12 +26,15 @@ module Adapters.Sqlite.Codificacion
   , franjaDeJson
   , intervaloAJson
   , intervaloDeJson
+  , organizacionAJson
+  , organizacionDeJson
   ) where
 
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import Data.Text (Text)
 import Domain.Tipos
+import Domain.GruposDocentes (horariosPorDefecto, organizacionValida)
 
 diaAEntero :: Dia -> Int
 diaAEntero d = case d of
@@ -56,6 +59,7 @@ diaDeEntero n = case n of
 
 turnoAEntero :: Turno -> Int
 turnoAEntero t = case t of
+  Min30 -> 30
   Min45 -> 45
   Min50 -> 50
   Min60 -> 60
@@ -63,6 +67,7 @@ turnoAEntero t = case t of
 
 turnoDeEntero :: Int -> Maybe Turno
 turnoDeEntero n = case n of
+  30 -> Just Min30
   45 -> Just Min45
   50 -> Just Min50
   60 -> Just Min60
@@ -183,6 +188,7 @@ configuracionAJson c = object
   , "toleranciaHuecoMin" .= toleranciaHuecoMin c
   , "consecutivoMaxMin" .= consecutivoMaxMin c
   , "timeoutSeg" .= timeoutSeg c
+  , "organizacionDocente" .= fmap organizacionAJson (organizacionDocente c)
   ]
 
 configuracionDeJson :: Value -> Parser Configuracion
@@ -192,11 +198,59 @@ configuracionDeJson = withObject "Configuracion" $ \o -> do
   inicio <- o .: "inicioDiaMin"
   fin <- o .: "finDiaMin"
   turnoN <- o .: "turnoMin"
-  t <- maybe (fail "turnoMin debe ser 45, 50, 60 o 90.") pure (turnoDeEntero turnoN)
+  t <- maybe (fail "turnoMin debe ser 30, 45, 50, 60 o 90.") pure (turnoDeEntero turnoN)
   rs <- o .: "recesos" >>= mapM intervaloDeJson
   ps <- o .: "pesos" >>= withObject "Pesos" (\p ->
     Pesos <$> p .: "hueco" <*> p .: "piso" <*> p .: "edificio" <*> p .: "estabilidad")
   tolerancia <- o .:? "toleranciaHuecoMin" .!= 0
   consecutivo <- o .:? "consecutivoMaxMin" .!= 30
   tiempo <- o .: "timeoutSeg"
-  pure (Configuracion (PeriodoId periodo) dias (Intervalo inicio fin) t rs ps tolerancia consecutivo tiempo)
+  organizacion <- o .:? "organizacionDocente" >>= traverse organizacionDeJson
+  pure (Configuracion (PeriodoId periodo) dias (Intervalo inicio fin) t rs ps tolerancia consecutivo tiempo organizacion)
+
+organizacionAJson :: OrganizacionDocente -> Value
+organizacionAJson o = object
+  [ "permitirTurnoContrario" .= permitirTurnoContrario o
+  , "profesores" .= [object ["profesorId" .= i, "turno" .= jornadaTexto (jornadaDelGrupo g),
+      "dias" .= (case diasDelGrupo g of LMV -> "LMV" :: Text; MJS -> "MJS"),
+      "subgrupo" .= subgrupoTexto (subgrupoDelProfesor g)] | g <- gruposDocentes o, let ProfesorId i = profesorDelGrupo g]
+  , "horarios" .= [object ["turno" .= jornadaTexto (jornadaDelHorario h),
+      "subgrupo" .= subgrupoTexto (subgrupoDelHorario h),
+      "inicioMin" .= inicioMin (intervaloDelHorario h), "finMin" .= finMin (intervaloDelHorario h),
+      "recesos" .= map intervaloAJson (pausasDelHorario h)] | h <- horariosGrupos o]
+  ]
+
+jornadaTexto :: JornadaDocente -> Text
+jornadaTexto Manana = "M"
+jornadaTexto Noche = "N"
+
+subgrupoTexto :: SubgrupoDocente -> Text
+subgrupoTexto P = "P"
+subgrupoTexto S = "S"
+
+organizacionDeJson :: Value -> Parser OrganizacionDocente
+organizacionDeJson = withObject "OrganizacionDocente" $ \o -> do
+  profesores <- o .: "profesores" >>= mapM (withObject "GrupoDocente" $ \g ->
+    GrupoDocente <$> (ProfesorId <$> g .: "profesorId") <*> (g .: "turno" >>= jornadaDe)
+      <*> (g .: "dias" >>= diasDe) <*> (g .: "subgrupo" >>= subgrupoDe))
+  horarios <- o .:? "horarios" >>= maybe (pure horariosPorDefecto)
+    (mapM (withObject "HorarioGrupo" $ \h -> HorarioGrupo <$> (h .: "turno" >>= jornadaDe)
+      <*> (h .: "subgrupo" >>= subgrupoDe) <*> (Intervalo <$> h .: "inicioMin" <*> h .: "finMin")
+      <*> (h .:? "recesos" .!= [] >>= mapM intervaloDeJson)))
+  permitir <- o .:? "permitirTurnoContrario" .!= True
+  let organizacion = OrganizacionDocente profesores horarios permitir
+  if organizacionValida organizacion then pure organizacion
+    else fail "Organización docente inválida: profesores únicos y los cuatro horarios M/N × P/S con intervalos válidos."
+  where
+    jornadaDe :: Text -> Parser JornadaDocente
+    jornadaDe "M" = pure Manana
+    jornadaDe "N" = pure Noche
+    jornadaDe _ = fail "turno debe ser M o N."
+    diasDe :: Text -> Parser GrupoDias
+    diasDe "LMV" = pure LMV
+    diasDe "MJS" = pure MJS
+    diasDe _ = fail "dias debe ser LMV o MJS."
+    subgrupoDe :: Text -> Parser SubgrupoDocente
+    subgrupoDe "P" = pure P
+    subgrupoDe "S" = pure S
+    subgrupoDe _ = fail "subgrupo debe ser P o S."

@@ -16,7 +16,7 @@ data Dia
   = Lunes | Martes | Miercoles | Jueves | Viernes | Sabado | Domingo
   deriving (Eq, Ord, Show)
 
-data Turno = Min45 | Min50 | Min60 | Min90
+data Turno = Min30 | Min45 | Min50 | Min60 | Min90
   deriving (Eq, Show)
 
 -- Minutos desde medianoche. El intervalo incluye el inicio y excluye el fin.
@@ -50,8 +50,33 @@ data Configuracion = Configuracion
   , toleranciaHuecoMin :: Int
   , consecutivoMaxMin :: Int
   , timeoutSeg :: Int
+  , organizacionDocente :: Maybe OrganizacionDocente
   }
   deriving (Eq, Show)
+
+data JornadaDocente = Manana | Noche deriving (Eq, Ord, Show)
+data GrupoDias = LMV | MJS deriving (Eq, Show)
+data SubgrupoDocente = P | S deriving (Eq, Ord, Show)
+
+data GrupoDocente = GrupoDocente
+  { profesorDelGrupo :: ProfesorId
+  , jornadaDelGrupo :: JornadaDocente
+  , diasDelGrupo :: GrupoDias
+  , subgrupoDelProfesor :: SubgrupoDocente
+  } deriving (Eq, Show)
+
+data HorarioGrupo = HorarioGrupo
+  { jornadaDelHorario :: JornadaDocente
+  , subgrupoDelHorario :: SubgrupoDocente
+  , intervaloDelHorario :: Intervalo
+  , pausasDelHorario :: [Intervalo]
+  } deriving (Eq, Show)
+
+data OrganizacionDocente = OrganizacionDocente
+  { gruposDocentes :: [GrupoDocente]
+  , horariosGrupos :: [HorarioGrupo]
+  , permitirTurnoContrario :: Bool
+  } deriving (Eq, Show)
 
 data Categoria = Categoria
   { categoriaId :: CategoriaId
@@ -186,7 +211,7 @@ data SolicitudGeneracion = SolicitudGeneracion
   }
   deriving (Eq, Show)
 
-data ReglaDura = H01 | H02 | H03 | H04 | H05 | H06 | H07 | H08 | H09
+data ReglaDura = H01 | H02 | H03 | H04 | H05 | H06 | H07 | H08 | H09 | H11
   deriving (Eq, Ord, Show)
 
 data ReglaBlanda = S01 | S02 | S07

@@ -12,6 +12,28 @@ El trabajo actual de M2 se concentra en Haskell, incluido el adaptador que llama
 
 Para consultar el alcance completo, usa el `DISENO_v3.md` entregado por el coordinador. Los originales `DISENO_v3.md`, `M1_motor_prolog.md` y `M2_nucleo_haskell.md` están en `C:\Users\Windows 10\Desktop\Uni\Ciclo 7\Lengua\`, fuera de `horario-org`. Si trabajas en otra máquina, usa los adjuntos que te compartió el coordinador.
 
+## Prioridad actual de la primera versión
+
+El ejemplo seleccionado por defecto ahora es «119 profesores · totalmente aleatorio». Conserva los mismos profesores, cursos, grupos y 432 sesiones, con nuevas disponibilidades sin los diez conflictos preparados. Reutiliza los IDs del catálogo y crea otro período. La semilla inicial es `30112026` y el botón Nuevo sorteo prepara nuevas franjas. Lee el [reporte del escenario totalmente aleatorio](cambios/2026-11-30_0420_M4_escenario-totalmente-aleatorio.md). La prueba anterior con diez conflictos sigue disponible como otra opción.
+
+El escenario de diez conflictos se amplió el 30 de noviembre a 119 profesores: 83 M y 36 N, con 60 LMV y 59 MJS. Incluye 147 cursos, 432 sesiones de una hora y diez casos intencionales de competencia por disponibilidad docente. Lee el [reporte del escenario de 119 profesores](cambios/2026-11-30_0353_M4_escenario-119-profesores.md). Esta proporción M/N corresponde a estos dos conjuntos de datos, sin cambiar el reparto equilibrado de los ejemplos anteriores ni las reglas del motor.
+
+El acuerdo de grupos docentes añade M/N, LMV/MJS y P/S y permite el turno contrario únicamente como respaldo para reducir pendientes. Lee también el [reporte de grupos, turnos y almuerzo](cambios/2026-11-29_1828_M2_grupos-turnos-y-almuerzo.md). El ejemplo anterior de 111 sesiones de 60 minutos sigue disponible y conserva sus 111 horas. Incluye sábados y una grilla de 30 minutos, con cierre máximo a las 22:30. La configuración por período persiste grupos y horarios editables. Los almuerzos P/S son bloqueos explícitos solicitados por el usuario.
+
+La base del alcance sigue siendo disponibilidad y choques de un mismo profesor, ahora con las restricciones de grupos docentes H11. H02, H04, H05, H07 y H09 quedan suspendidas en esta etapa. Los alumnos, la capacidad, los equipos, los grupos de alumnos y las aulas son informativos. Se mantienen la habilitación del profesor para su curso, la jornada, la duración y la grilla. S02 vale cero. La configuración empieza con `recesos: []` y solo se bloquean recesos indicados expresamente, incluidos los almuerzos por subgrupo del nuevo acuerdo.
+
+Haskell solicita este comportamiento con `config.soloDisponibilidadDocente = true`. Prolog admite además las instancias históricas que omiten ese campo. Para integrar o probar el modo actual por JSON, incluirlo con valor true. Los resultados previos de siete pendientes en el escenario de 60 sesiones corresponden a las reglas anteriores. El escenario actualizado introduce sus pendientes por falta de disponibilidad o por competencia entre sesiones del mismo profesor.
+
+Lee también el [reporte del alcance docente y su verificación integrada](cambios/2026-11-29_1754_M2_disponibilidad-docente.md) para interpretar las pruebas anteriores. Antes de añadir grupos, aquella prueba obtuvo cuatro versiones óptimas con 57 sesiones asignadas, tres pendientes docentes, cero conflictos y costo blando cero. Los resultados posteriores de los escenarios de 111 y 432 sesiones se documentan en sus respectivos reportes enlazados arriba.
+
+El usuario confirmó el 29 de noviembre que la prioridad es probar y completar el algoritmo organizador. El frontend se desarrolla en HTML, CSS y JavaScript. La carpeta entregada como `horario2` pasó a llamarse `frontend`. La migración a React, TypeScript y Vite queda fuera de esta primera versión.
+
+La entrada `frontend/index.html` es el banco de pruebas del organizador. Se ejecuta con `iniciar-demo.ps1`, carga escenarios con franjas aprobadas y llama al motor real a través de Haskell y SQLite. Permite elegir hasta cuatro alternativas, revisar los pendientes, simular ediciones y regenerar conservando cambios o completando.
+
+En esta versión local el botón Cambiar usuario sustituye al acceso con contraseña. `HORARIO_MODO_DEMO=1` activa ese comportamiento y sirve la página y la API en el mismo origen. El usuario seleccionado se envía con la cabecera `Authorization: Demo coordinador` o `Demo profesor:<id>`. El servidor de este modo escucha en 127.0.0.1. El resto del producto, las pantallas administrativas completas y el trabajo de autenticación se retomarán después de completar el algoritmo.
+
+Los documentos originales de M4 y M5 contienen tareas de React, autenticación, CI y límites docentes que deben interpretarse según esta prioridad y los acuerdos posteriores. Antes de ampliar el alcance, revisar los reportes más recientes. La base de la prueba se guarda por defecto en la carpeta temporal `horario-organizador-demo`.
+
 ## Lectura por agente
 
 | Agente | Archivos | Qué revisar |

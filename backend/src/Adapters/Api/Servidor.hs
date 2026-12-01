@@ -34,6 +34,8 @@ import Domain.Tipos
 import Network.HTTP.Types.Status
 import Network.Wai (Application)
 import System.IO (hPutStrLn, stderr)
+import System.Environment (lookupEnv)
+import Text.Read (readMaybe)
 import UseCases.Docentes
 import UseCases.Errores (ErrorCasoUso)
 import UseCases.Horarios
@@ -97,7 +99,17 @@ enviarError e
 
 sesion :: Entorno -> Peticion -> Api SesionUsuario
 sesion ent p = do
-  s <- liftIO (sesionDeToken (baseDatos ent) (autorizacion p))
+  modoDemo <- liftIO (lookupEnv "HORARIO_MODO_DEMO")
+  s <- if modoDemo == Just "1"
+    then case autorizacion p of
+      Just cabecera | Just numero <- Text.stripPrefix "Demo profesor:" cabecera ->
+        case readMaybe (Text.unpack numero) of
+          Just i | i > 0 -> do
+            _ <- admin (buscarProfesorRegistro (baseDatos ent) (ProfesorId i))
+            pure (Just (SesionUsuario 0 RolProfesor (Just (ProfesorId i))))
+          _ -> throwE (solicitudInvalida "El profesor seleccionado es inválido.")
+      _ -> pure (Just (SesionUsuario 0 RolCoordinador Nothing))
+    else liftIO (sesionDeToken (baseDatos ent) (autorizacion p))
   maybe (throwE (noAutenticado "Falta el token, es inválido o expiró.")) pure s
 
 coordinador :: Entorno -> Peticion -> Api SesionUsuario

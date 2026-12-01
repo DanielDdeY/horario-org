@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Organizador de horarios</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/organizador.css">
+  <script defer src="js/grupos-docentes.js"></script>
+  <script defer src="js/escenario-masivo.js"></script>
+  <script defer src="js/organizador.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">H</span> Organizador de horarios</a>
+    <div class="identity"><span id="usuario">Coordinador</span><button id="cambiarUsuario" type="button">Cambiar usuario</button></div>
+  </header>
+  <main>
+    <div class="intro"><div><p class="eyebrow">Programación académica</p><h1>Encuentra un horario que funcione.</h1><p>Prueba disponibilidades, aulas y sesiones con el organizador real.</p></div><span class="connection" id="conexion">Conectando con el servidor…</span></div>
+    <p id="mensaje" class="message" role="status" aria-live="polite" hidden></p>
+    <div class="workspace">
+      <aside>
+        <section class="panel" id="preparacion">
+          <h2>Datos de prueba</h2>
+          <label for="escenario">Escenario</label>
+          <select id="escenario"><option value="aleatorio" selected>119 profesores · totalmente aleatorio</option><option value="masivo">119 profesores · 70% M · 10 conflictos</option><option value="sesenta">111 sesiones · turnos y grupos docentes</option><option value="respaldo">Turno contrario para completar cursos</option><option value="completo">Sesiones con solución completa</option><option value="capacidad">Alumnos sin restricción de capacidad</option><option value="disponibilidad">Un curso sin disponibilidad</option><option value="grupos">Grupos de alumnos informativos</option></select>
+          <div id="sorteoPanel"><label for="semillaEscenario">Semilla del sorteo</label><input id="semillaEscenario" type="number" min="0" max="4294967295" step="1" value="30112026" required><button id="nuevoSorteo" type="button">Nuevo sorteo</button><p class="help">Cada semilla genera otras disponibilidades. Carga el escenario para organizarlo con los mismos profesores.</p></div>
+          <p class="help">Cada carga crea un período independiente. Las franjas del ejemplo se registran como aprobadas.</p>
+          <p class="help">Se respetan disponibilidad y grupos docentes. El ejemplo incluye los almuerzos P/S de 30 minutos. Aulas, equipos y alumnos son informativos.</p>
+          <details><summary>Editar datos del escenario</summary><label for="datos">JSON del ejemplo</label><textarea id="datos" rows="18" spellcheck="false"></textarea></details>
+          <button id="cargar" class="primary" type="button">Cargar escenario</button>
+          <div id="resumenDatos" class="data-summary">Carga un escenario para empezar.</div>
+          <details id="gruposPanel" hidden><summary>Grupos y turnos docentes</summary><p class="help">Primero se usa el turno propio. El turno contrario solo se acepta para reducir las sesiones pendientes, respetando la disponibilidad aprobada.</p><div id="gruposDocentes"></div></details>
+        </section>
+        <section class="panel" id="generacion">
+          <h2>Organizar</h2>
+          <label for="versiones">Alternativas que quieres buscar</label><select id="versiones"><option value="1">1 versión</option><option value="2">2 versiones</option><option value="3">3 versiones</option><option value="4" selected>4 versiones</option></select>
+          <div class="field-pair"><div><label for="timeout">Tiempo máximo (s)</label><input id="timeout" type="number" min="1" max="300" value="5" required></div><div><label for="pesoHueco">Peso de huecos</label><input id="pesoHueco" type="number" min="0" max="10000" value="1" required></div></div>
+          <label for="modo">Cómo generar</label><select id="modo"><option value="cero">Desde cero</option><option value="conservar">Conservar ediciones y fijaciones</option><option value="descartar">Descartar cambios y fijaciones</option><option value="completar">Completar pendientes</option></select>
+          <p class="help" id="baseInfo">Para conservar o completar, selecciona primero un horario.</p>
+          <button id="generar" class="primary" type="button" disabled>Generar horario</button>
+          <p id="trabajo" class="help" aria-live="polite"></p>
+        </section>
+        <section class="panel" id="docente" hidden>
+          <h2 id="nombreDocente">Disponibilidad</h2>
+          <p class="help">Días del 1 al 7 e intervalos en minutos. Vuelve al coordinador para regenerar con este cambio.</p>
+          <label for="franjasDocente">Franjas disponibles</label><textarea id="franjasDocente" rows="12" spellcheck="false"></textarea>
+          <button id="guardarDisponibilidad" class="primary" type="button">Guardar disponibilidad</button>
+        </section>
+      </aside>
+      <div class="results">
+        <section class="panel result-panel">
+          <div class="section-heading"><div><h2>Horario generado</h2><p id="resultadoInfo" class="help">Las alternativas aparecerán aquí.</p></div><button id="recargar" type="button" hidden>Actualizar</button></div>
+          <div id="alternativas" class="versions" aria-label="Alternativas"></div>
+          <div id="metricas" class="metrics" hidden></div>
+          <div id="vacio" class="empty"><span class="empty-grid" aria-hidden="true">▦</span><h3>Todo empieza con las disponibilidades.</h3><p>Carga un escenario y genera hasta cuatro versiones para compararlas.</p></div>
+          <div id="grilla" class="grid-scroll"></div>
+          <p id="ayudaEdicion" class="help" hidden>Arrastra una clase a una celda vacía para moverla. El botón de cantidad permite elegir qué sesión ver. Selecciona una clase para editarla.</p>
+        </section>
+        <section class="panel" id="pendientesPanel" hidden><h2>Sesiones pendientes</h2><div id="pendientes"></div></section>
+        <section class="panel" id="conflictosPanel" hidden><h2>Conflictos que debes corregir</h2><div id="conflictos"></div></section>
+        <details class="panel" id="puntajePanel" hidden><summary>Desglose del costo</summary><div id="puntaje"></div></details>
+      </div>
+    </div>
+  </main>
+  <dialog id="sesionesHora" aria-labelledby="tituloSesionesHora">
+    <div class="section-heading"><h2 id="tituloSesionesHora">Sesiones de esta hora</h2><button id="cerrarSesionesHora" type="button">Cerrar</button></div>
+    <p class="help">Elige la sesión que quieres mostrar en el calendario.</p>
+    <div id="listaSesionesHora" class="session-options"></div>
+  </dialog>
+  <dialog id="confirmarArrastre" aria-labelledby="tituloArrastre">
+    <h2 id="tituloArrastre">Revisar movimiento</h2>
+    <p id="detalleArrastre"></p>
+    <div id="conflictosArrastre" class="drop-conflicts"></div>
+    <p class="help">Puedes conservar el movimiento como borrador y corregir los conflictos después.</p>
+    <div class="actions"><button id="cancelarArrastre" type="button">Cancelar</button><button id="guardarArrastre" class="primary" type="button">Guardar con conflictos</button></div>
+  </dialog>
+  <dialog id="editar">
+    <form id="formEditar">
+      <div class="section-heading"><h2>Editar sesión</h2><button id="cerrarEditor" type="button" aria-label="Cerrar">Cerrar</button></div>
+      <label for="editorProfesor">Profesor</label><select id="editorProfesor"></select>
+      <label for="editorAula" hidden>Aula informativa</label><select id="editorAula" hidden></select>
+      <div class="field-pair"><div><label for="editorDia">Día</label><select id="editorDia"></select></div><div><label for="editorHora">Inicio</label><input id="editorHora" type="time" required></div></div>
+      <label class="check"><input id="editorFijada" type="checkbox"> Fijar esta asignación</label>
+      <p id="revision" class="help" aria-live="polite"></p>
+      <div class="actions"><button type="button" id="simular">Simular</button><button type="submit" class="primary">Guardar cambio</button><button type="button" id="quitar">Dejar pendiente</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

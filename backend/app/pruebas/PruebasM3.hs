@@ -13,6 +13,7 @@ import Adapters.Api.Trabajos (nuevoEjecutor, reanudar)
 import Adapters.Sqlite.Conexion (BaseDatos (..))
 import Adapters.Sqlite.Migraciones (migrar)
 import Adapters.Sqlite.Repositorio (repositorioSqlite)
+import Adapters.Sqlite.Codificacion (organizacionAJson)
 import Adapters.Sqlite.Trabajos
 import Adapters.Sqlite.Usuarios (crearCoordinador)
 import Control.Concurrent (threadDelay)
@@ -33,6 +34,8 @@ import qualified Data.Text.Encoding as TE
 import qualified Data.Yaml as Yaml
 import Dobles
 import Domain.Tipos
+import Domain.GruposDocentes
+import Domain.Validador
 import Network.HTTP.Types (Method, methodDelete, methodGet, methodPost, methodPut)
 import Network.HTTP.Types.Status (statusCode)
 import Network.Wai (Application, requestHeaders, requestMethod)
@@ -202,6 +205,61 @@ main = hspec $ do
       otra <- migrar bd "migrations"
       otra `shouldBe` []
 
+  describe "Grupos docentes" $ do
+    it "persiste grupos y horarios de media hora a través de la API y SQLite" $ do
+      (e, app) <- prepararEscenario
+      let Object objetoBase = configuracionPrueba
+          plan = object ["profesores" .= [object ["profesorId" .= profesorAna e,
+            "turno" .= ("M" :: Text), "dias" .= ("LMV" :: Text), "subgrupo" .= ("S" :: Text)]]]
+          configNueva = Object (KeyMap.insert "organizacionDocente" plan
+            (KeyMap.insert "turnoMin" (Number 30) (KeyMap.insert "finDiaMin" (Number 1350) objetoBase)))
+      guardada <- pedir app methodPut "/configuracion" (Just (tokenCoord e)) (Just configNueva)
+      codigo guardada `shouldBe` 200
+      releida <- pedir app methodGet "/configuracion?periodoId=20261" (Just (tokenCoord e)) Nothing
+      cuerpoJson releida .! "turnoMin" `shouldBe` Number 30
+      cuerpoJson releida .! "organizacionDocente" `shouldBe` cuerpoJson guardada .! "organizacionDocente"
+      let horarios = arreglo (cuerpoJson releida .! "organizacionDocente" .! "horarios")
+      length horarios `shouldBe` 4
+      map (.! "finMin") horarios `shouldBe` map Number [1080,1110,1320,1350]
+
+    it "valida los almuerzos y días sin ignorar la disponibilidad aprobada" $ do
+      (e, _) <- prepararEscenario
+      let repo = repositorioSqlite (bdEsc e)
+      Right ctx <- cargarContexto repo (PeriodoId 20261)
+      let plan = OrganizacionDocente [GrupoDocente (ProfesorId (profesorAna e)) Manana LMV P] horariosPorDefecto True
+          config = (configuracion ctx) {turno = Min30, jornada = Intervalo 480 1350, organizacionDocente = Just plan}
+          ctxNuevo = ctx {configuracion = config, secciones =
+            [seccion {sesiones = [s {duracionMin = 60} | s <- sesiones seccion]} | seccion <- secciones ctx]}
+          revisar d i = violacionesDuras (validarHorario ctxNuevo [] (DatosHorario config Borrador HorarioManual Nothing
+            [Asignacion (ubicar e (sesion1 e) d i) False AsignacionManual] [SesionId (sesion2 e)]))
+      map reglaViolada (revisar Lunes 690) `shouldContain` [H11]
+      map reglaViolada (revisar Martes 480) `shouldContain` [H11]
+      revisar Lunes 480 `shouldBe` []
+      map reglaViolada (revisar Lunes 1080) `shouldContain` [H03]
+
+    it "rechaza grupos repetidos y ventanas inválidas" $ do
+      (e, app) <- prepararEscenario
+      let Object base = configuracionPrueba
+          grupo = object ["profesorId" .= profesorAna e, "turno" .= ("M" :: Text),
+                          "dias" .= ("LMV" :: Text), "subgrupo" .= ("P" :: Text)]
+      repetida <- pedir app methodPut "/configuracion" (Just (tokenCoord e))
+        (Just (Object (KeyMap.insert "organizacionDocente" (object ["profesores" .= [grupo,grupo]]) base)))
+      codigo repetida `shouldBe` 400
+      let primero : resto = horariosPorDefecto
+          planMalo = OrganizacionDocente [] (primero {intervaloDelHorario = Intervalo 800 700} : resto) True
+      ventana <- pedir app methodPut "/configuracion" (Just (tokenCoord e))
+        (Just (Object (KeyMap.insert "organizacionDocente" (organizacionAJson planMalo) base)))
+      codigo ventana `shouldBe` 400
+
+    it "crea sesiones de 60 minutos cuando no se especifica duración" $ do
+      (e, app) <- prepararEscenario
+      r <- pedir app methodPost (ruta ("/cursos/" <> show (cursoEsc e) <> "/secciones"))
+        (Just (tokenCoord e)) (Just (object ["periodoId" .= (20261 :: Int),
+          "codigo" .= ("SESION-POR-DEFECTO" :: Text), "matriculados" .= (0 :: Int),
+          "grupos" .= ([] :: [Int]), "sesiones" .= [object ["tipoAula" .= ("teoria" :: Text)]]]))
+      codigo r `shouldBe` 201
+      map (.! "duracionMin") (arreglo (cuerpoJson r .! "sesiones")) `shouldBe` [Number 60]
+
   describe "Repositorio SQLite (puerto de M2)" $ do
     it "carga el contexto del período y rechaza un período sin configuración" $ do
       (e, _) <- prepararEscenario
@@ -346,9 +404,9 @@ main = hspec $ do
           rutaH = "/horarios/" <> show h
       map entero (arreglo (cuerpoJson vacio .! "sinAsignar")) `shouldBe` [sesion1 e, sesion2 e]
       simulado <- pedir app methodPost (ruta (rutaH <> "/cambios?simular=true")) tc (Just (object
-        ["cambios" .= [crearAsignacion e (sesion1 e) 1 480, crearAsignacion e (sesion2 e) 1 580]]))
+          ["cambios" .= [crearAsignacion e (sesion1 e) 1 480, crearAsignacion e (sesion2 e) 1 530]]))
       codigo simulado `shouldBe` 200
-      map (texto . (.! "codigo")) (arreglo (cuerpoJson simulado .! "violaciones")) `shouldSatisfy` elem "H09"
+      map (texto . (.! "codigo")) (arreglo (cuerpoJson simulado .! "violaciones")) `shouldSatisfy` elem "H01"
       sinCambios <- pedir app methodGet (ruta rutaH) tc Nothing
       arreglo (cuerpoJson sinCambios .! "asignaciones") `shouldBe` []
       oculto <- pedir app methodGet (ruta rutaH) (Just (tokenAna e)) Nothing
@@ -406,7 +464,7 @@ main = hspec $ do
 
     it "termina en error y no guarda nada si la salida del motor viola una regla dura" $ do
       (e, _) <- prepararEscenario
-      let solucion = SolucionSolver Optimo 0 [ubicar e (sesion1 e) Lunes 480, ubicar e (sesion2 e) Lunes 580] []
+      let solucion = SolucionSolver Optimo 0 [ubicar e (sesion1 e) Lunes 480, ubicar e (sesion2 e) Lunes 530] []
       app <- entornoCon (bdEsc e) (solverFalso (SolucionesEncontradas (solucion :| []) 15)) >>= aplicacion
       antes <- pedir app methodGet "/horarios" (Just (tokenCoord e)) Nothing
       r <- pedir app methodPost "/horarios/generar" (Just (tokenCoord e)) (Just (object ["periodoId" .= (20261 :: Int)]))

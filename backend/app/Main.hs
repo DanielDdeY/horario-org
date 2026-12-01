@@ -6,6 +6,7 @@ module Main (main) where
 
 import Adapters.Api.Autenticacion (hashContrasena)
 import Adapters.Api.Configuracion
+import Adapters.Api.Frontend (frontendLocal)
 import Adapters.Api.Servidor
 import Adapters.Api.Trabajos (nuevoEjecutor, reanudar)
 import Adapters.Prolog.Proceso (solverProlog)
@@ -14,7 +15,8 @@ import Adapters.Sqlite.Migraciones (migrar)
 import Adapters.Sqlite.Usuarios (crearCoordinador, hayCoordinador)
 import Control.Monad (forM_, unless)
 import qualified Data.Text as Text
-import Network.Wai.Handler.Warp (run)
+import Network.Wai.Handler.Warp (run, runSettings, defaultSettings, setHost, setPort)
+import System.Environment (lookupEnv)
 import System.IO (BufferMode (..), hPutStrLn, hSetBuffering, stderr, stdout)
 
 main :: IO ()
@@ -22,11 +24,12 @@ main = do
   hSetBuffering stdout LineBuffering
   hSetBuffering stderr LineBuffering
   config <- leerConfiguracionServidor
+  demo <- (== Just "1") <$> lookupEnv "HORARIO_MODO_DEMO"
   let bd = BaseDatos (rutaBaseDatos config)
   aplicadas <- migrar bd (directorioMigraciones config)
   forM_ aplicadas $ \m -> putStrLn ("[migraciones] Aplicada " <> m)
   existe <- hayCoordinador bd
-  unless existe $
+  unless (existe || demo) $
     case coordinadorInicial config of
       Just (usuario, contrasena) -> do
         hash <- hashContrasena (costoBcrypt config) contrasena
@@ -39,4 +42,9 @@ main = do
   reanudar bd motor ejecutor
   app <- aplicacion (Entorno bd motor ejecutor (horasToken config) (costoBcrypt config))
   putStrLn ("[arranque] API escuchando en http://localhost:" <> show (puerto config))
-  run (puerto config) app
+  if demo
+    then do
+      raiz <- maybe "../frontend" id <$> lookupEnv "HORARIO_FRONTEND"
+      putStrLn "[demo] Organizador local sin contraseña. Cambia de usuario desde la página."
+      runSettings (setHost "127.0.0.1" (setPort (puerto config) defaultSettings)) (frontendLocal raiz app)
+    else run (puerto config) app

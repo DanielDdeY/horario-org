@@ -7,11 +7,49 @@
 :- use_module(library(time)).
 
 resolver(Entrada, Resultado) :-
+    ( plan_docente(Entrada.config, Plan), Plan.permitirTurnoContrario == true ->
+        get_time(Inicio),
+        Limite = Entrada.config.timeoutSeg,
+        Nominal = Entrada.put(config, Entrada.config.put(organizacionDocente,
+            Plan.put(permitirTurnoContrario,false))),
+        Primero is Limite/2,
+        resolver_fase(Nominal, Primero, Inicial),
+        ( get_dict(versiones, Inicial, [V|_]), V.sinAsignar == [] -> Resultado = Inicial
+        ; get_time(Ahora), Restante is Limite-(Ahora-Inicio),
+          ( Restante > 0 ->
+              resolver_fase(Entrada, Restante, Ampliado),
+              elegir_fase(Inicial, Ampliado, Resultado)
+          ; resultado_no_probado(Inicial, Resultado) )
+        )
+    ; resolver_fase(Entrada, Entrada.config.timeoutSeg, Resultado)
+    ).
+
+% Solo se acepta el turno contrario cuando aumenta la cobertura hallada
+% en el intento inicial. Las fijaciones ya conservadas se respetan en ambas fases.
+elegir_fase(Inicial, Ampliado, Resultado) :-
+    ( get_dict(versiones, Ampliado, [A|_]) ->
+        length(A.sinAsignar, NA),
+        ( get_dict(versiones, Inicial, [I|_]) ->
+            length(I.sinAsignar, NI),
+            ( NA < NI -> Resultado = Ampliado
+            ; Ampliado.estado == factible -> resultado_no_probado(Inicial, Resultado)
+            ; Resultado = Inicial )
+        ; Resultado = Ampliado )
+    ; resultado_no_probado(Inicial, Resultado) ).
+
+resultado_no_probado(Inicial, Resultado) :-
+    ( get_dict(versiones, Inicial, Versiones) ->
+        maplist(quitar_estado, Versiones, SinPrueba),
+        Resultado = Inicial.put(_{estado:factible,versiones:SinPrueba})
+    ; Resultado = Inicial ).
+
+quitar_estado(Version, Limpia) :-
+    (del_dict(estado,Version,_,Limpia) -> true ; Limpia = Version).
+
+resolver_fase(Entrada, Limite, Resultado) :-
     Entrada.version == 1,
-    Config = Entrada.config,
-    Limite = Config.timeoutSeg,
     Max = Entrada.maxVersiones,
-    must_be(positive_integer, Limite),
+    must_be(number, Limite), Limite > 0,
     between(1, 4, Max),
     setup_call_cleanup(
         nb_setval(motor_mejores, mejores([], pendiente)),
@@ -61,6 +99,39 @@ indice(Campo, Dicts, Indice) :-
 
 con_clave(Campo, Dict, Clave-Dict) :- get_dict(Campo, Dict, Clave).
 
+% El modo docente mantiene compatibles las instancias de referencia anteriores.
+solo_docentes(C) :- get_dict(soloDisponibilidadDocente, C, true).
+
+plan_docente(C, Plan) :- get_dict(organizacionDocente, C, Plan), is_dict(Plan).
+
+dias_grupo("LMV", [1,3,5]).
+dias_grupo("MJS", [2,4,6]).
+
+cabe_horario(H, Inicio, Fin) :-
+    Inicio >= H.inicioMin, Fin =< H.finMin,
+    \+ (member(R,H.recesos), Inicio < R.finMin, R.inicioMin < Fin).
+
+grupo_permite(C, Fija, P, Dia, Inicio, Fin) :-
+    ( plan_docente(C, Plan) ->
+        member(G, Plan.profesores), G.profesorId =:= P,
+        dias_grupo(G.dias, Dias), memberchk(Dia,Dias),
+        member(H, Plan.horarios), H.subgrupo == G.subgrupo,
+        ( H.turno == G.turno ; H.turno \== G.turno,
+          (Plan.permitirTurnoContrario == true ; Fija.obligatoria == true) ),
+        cabe_horario(H, Inicio, Fin), !
+    ; true ).
+
+turno_contrario(C, P, Inicio, Fin, Contrario) :-
+    ( plan_docente(C, Plan), member(G,Plan.profesores), G.profesorId =:= P,
+      \+ (member(H,Plan.horarios), H.turno == G.turno,
+          H.subgrupo == G.subgrupo, cabe_horario(H,Inicio,Fin)) -> Contrario = 1
+    ; Contrario = 0 ).
+
+aula_compatible(C, S, Aula) :-
+    ( solo_docentes(C) -> true
+    ; Aula.tipo =:= S.tipoAula, Aula.capacidad >= S.matriculados
+    ).
+
 preparar(datos(C, Profesores, Franjas, Aulas, Fijas, Previas), S, Clave-Fila) :-
     Id = S.id,
     (get_assoc(Id, Fijas, Fija) -> true ; Fija = _{obligatoria:false}),
@@ -75,11 +146,12 @@ preparar(datos(C, Profesores, Franjas, Aulas, Fijas, Previas), S, Clave-Fila) :-
                            Previa.aulaId, Previa.inicioMin)
     ; Preferida = ninguna ),
     findall(IdAula,
-            ( member(Aula, Aulas), Aula.tipo =:= S.tipoAula,
-              Aula.capacidad >= S.matriculados,
+            ( member(Aula, Aulas), aula_compatible(C, S, Aula),
               IdAula = Aula.id, permite(Fija, aulaId, IdAula)
             ), Salas0),
-    sort(Salas0, Salas),
+    sort(Salas0, SalasOrdenadas),
+    ( solo_docentes(C), SalasOrdenadas = [Primera|_] -> Salas = [Primera]
+    ; Salas = SalasOrdenadas ),
     Curso = S.cursoId,
     (get_assoc(Curso, Franjas, DelCurso) -> true ; DelCurso = []),
     Duracion is S.duracionMin div C.turnoMin,
@@ -94,6 +166,7 @@ preparar(datos(C, Profesores, Franjas, Aulas, Fijas, Previas), S, Clave-Fila) :-
               Inicio is C.inicioDiaMin + Turno*C.turnoMin,
               permite(Fija, inicioMin, Inicio),
               Fin is Inicio+S.duracionMin,
+              grupo_permite(C, Fija, P, Dia, Inicio, Fin),
               \+ (member(R, C.recesos), Inicio < R.finMin, R.inicioMin < Fin)
             ), Horas0),
     sort(Horas0, Horas),
@@ -131,8 +204,9 @@ multiplicador(C, Aulas, Total, M) :-
     maplist(peso_valido(P), [hueco,piso,edificio,estabilidad]),
     must_be(nonneg, C.toleranciaHuecoMin),
     C.finDiaMin > C.inicioDiaMin,
-    M is 1 + Total*((C.finDiaMin-C.inicioDiaMin)*P.hueco
-                     + Distancia*P.piso + P.edificio + P.estabilidad).
+    Blando is 1 + Total*((C.finDiaMin-C.inicioDiaMin)*P.hueco
+                     + Distancia*P.piso + P.edificio + P.estabilidad),
+    ( plan_docente(C, _) -> M is (Total+1)*Blando ; M = Blando ).
 
 peso_valido(P, Campo) :-
     get_dict(Campo, P, Peso),
@@ -167,15 +241,15 @@ puede_mejorar(Max, M, Pendientes) :-
 ubicar(Horas, Salas, Previa, C, S, Dur, O, NuevaO, Clase) :-
     ( Previa = previa([D,T,P],R,I), memberchk([D,T,P], Horas), memberchk(R, Salas),
       I =:= C.inicioDiaMin+T*C.turnoMin,
-      ocupar(O, S, Dur, D, T, P, ConDocente),
-      ocupar_aula(ConDocente, Dur, D, T, R, NuevaO)
+      ocupar(C, O, S, Dur, D, T, P, ConDocente),
+      ocupar_aula(C, ConDocente, Dur, D, T, R, NuevaO)
     ; tuples_in([[D,T,P]], Horas),
       labeling([], [D,T,P]),
-      ocupar(O, S, Dur, D, T, P, ConDocente),
+      ocupar(C, O, S, Dur, D, T, P, ConDocente),
       list_to_fdset(Salas, DominioAula),
       R in_set DominioAula,
       labeling([], [R]),
-      ocupar_aula(ConDocente, Dur, D, T, R, NuevaO),
+      ocupar_aula(C, ConDocente, Dur, D, T, R, NuevaO),
       I is C.inicioDiaMin+T*C.turnoMin,
       Previa \== previa([D,T,P],R,I)
     ),
@@ -184,18 +258,23 @@ ubicar(Horas, Salas, Previa, C, S, Dur, O, NuevaO, Clase) :-
     ; Cambio = 0 ),
     Clase = clase(S.id,P,R,D,I,Fin,Cambio).
 
-ocupar(O, S, Dur, D, T, P, NuevaO) :-
-    reservar(seccion(S.seccionId,D), O, ConSeccion),
+ocupar(C, O, S, Dur, D, T, P, NuevaO) :-
+    ( solo_docentes(C) -> ConSeccion = O
+    ; reservar(seccion(S.seccionId,D), O, ConSeccion) ),
     Ultimo is T+Dur-1,
     findall(Clave,
             ( between(T, Ultimo, Turno),
               (Clave = profesor(P,D,Turno)
-              ;member(G, S.grupos), Clave = grupo(G,D,Turno))
+              ;\+ solo_docentes(C), member(G, S.grupos), Clave = grupo(G,D,Turno))
             ), Claves0),
     sort(Claves0, Claves),
     foldl(reservar, Claves, ConSeccion, NuevaO).
 
-ocupar_aula(O, Dur, D, T, R, NuevaO) :-
+ocupar_aula(C, O, Dur, D, T, R, NuevaO) :-
+    ( solo_docentes(C) -> NuevaO = O
+    ; ocupar_aula_exclusiva(O, Dur, D, T, R, NuevaO) ).
+
+ocupar_aula_exclusiva(O, Dur, D, T, R, NuevaO) :-
     Ultimo is T+Dur-1,
     findall(aula(R,D,Turno), between(T, Ultimo, Turno), Claves),
     foldl(reservar, Claves, O, NuevaO).
@@ -208,14 +287,22 @@ registrar(busqueda(C,Aulas,Max,M,_), Clases, Pendientes, N) :-
     nb_getval(motor_mejores, mejores(Mejores, Cota)),
     ( Mejores = [mejor(MejorN,_,_)|_] -> N =< MejorN ; true ),
     puntaje(C, Aulas, Clases, Costo),
-    Objetivo is M*N+Costo,
-    ( Mejores = [mejor(MejorN,_,_)|_], N =:= MejorN -> Anteriores = Mejores
+    findall(X, (member(clase(_,P,_,_,I,F,_),Clases), turno_contrario(C,P,I,F,X)), Extras),
+    sum_list(Extras, Contrarios),
+    length(Clases, Asignadas), Total is N+Asignadas,
+    ( plan_docente(C, _) -> PesoContrario is M div (Total+1) ; PesoContrario = 0 ),
+    Objetivo is M*N+PesoContrario*Contrarios+Costo,
+    ( Mejores = [mejor(MejorN,_,Anterior)|_], N =:= MejorN,
+      (\+ plan_docente(C,_) ; Contrarios =:= Anterior.turnosContrarios) -> Anteriores = Mejores
     ; Anteriores = [] ),
+    ( Mejores = [mejor(MejorN,_,Anterior)|_], N =:= MejorN, plan_docente(C,_) ->
+        Contrarios =< Anterior.turnosContrarios ; true ),
     maplist(asignacion, Clases, Asignaciones0),
     keysort(Asignaciones0, PorId),
     pairs_values(PorId, Asignaciones),
     msort(Pendientes, SinAsignar),
-    Solucion = _{costo:Costo, asignaciones:Asignaciones, sinAsignar:SinAsignar},
+    Base = _{costo:Costo, asignaciones:Asignaciones, sinAsignar:SinAsignar},
+    ( plan_docente(C,_) -> Solucion = Base.put(turnosContrarios,Contrarios) ; Solucion = Base ),
     insertar(mejor(N,Objetivo,Solucion), Anteriores, Ordenadas),
     length(Prefijo, Max),
     (append(Prefijo, _, Ordenadas) -> Seleccion = Prefijo ; Seleccion = Ordenadas),
@@ -255,7 +342,7 @@ costo_agenda([A|Resto], C, Aulas, Total) :-
 costo_par(clase(_,P,A,D,_,Fin,_), clase(_,Q,B,E,Inicio,_,_), C, Aulas, Costo) :-
     ( P =:= Q, D =:= E ->
         Hueco is Inicio-Fin,
-        ( Hueco =< C.consecutivoMaxMin ->
+        ( \+ solo_docentes(C), Hueco =< C.consecutivoMaxMin ->
             get_assoc(A, Aulas, SalaA), get_assoc(B, Aulas, SalaB),
             (SalaA.edificio =:= SalaB.edificio -> Edificio = 0 ; Edificio = C.pesos.edificio),
             Traslado is C.pesos.piso*abs(SalaA.piso-SalaB.piso)+Edificio

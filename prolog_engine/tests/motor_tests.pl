@@ -144,6 +144,113 @@ test(tiempo_agotado_sin_incumbente) :-
     motor:respuesta(interrumpido, [], pendiente, Respuesta),
     assertion(Respuesta.estado == timeout).
 
+test(modo_docente_ignora_aulas_grupos_y_seccion) :-
+    ejemplo(m2_versiones, Ruta, _),
+    leer_json(Ruta, E),
+    E.sesiones = [S],
+    E.aulas = [R],
+    Entrada = E.put(_{
+        maxVersiones:1,
+        config:E.config.put(soloDisponibilidadDocente,true),
+        aulas:[R.put(_{capacidad:1,tipo:99})],
+        sesiones:[S.put(matriculados,150), S.put(_{id:5002,cursoId:11})],
+        profesores:[_{id:1,cursosAptos:[10]},_{id:2,cursosAptos:[11]}],
+        disponibilidades:[
+            _{profesorId:1,cursoId:10,dia:1,inicioMin:480,finMin:540},
+            _{profesorId:2,cursoId:11,dia:1,inicioMin:480,finMin:540}]
+    }),
+    resolver(Entrada, Salida),
+    Salida.versiones = [V],
+    assertion(V.sinAsignar == []),
+    assertion(length(V.asignaciones,2)).
+
+test(modo_docente_conserva_cruce_y_receso_explicito) :-
+    ejemplo(m2_versiones, Ruta, _),
+    leer_json(Ruta, E),
+    E.sesiones = [S],
+    Entrada = E.put(_{
+        maxVersiones:1,
+        config:E.config.put(_{soloDisponibilidadDocente:true,
+            recesos:[_{inicioMin:540,finMin:600}]}),
+        sesiones:[S,S.put(id,5002)]
+    }),
+    resolver(Entrada, Salida),
+    Salida.versiones = [V],
+    assertion(length(V.asignaciones,1)),
+    assertion(length(V.sinAsignar,1)),
+    V.asignaciones = [Asignada],
+    assertion(Asignada.inicioMin == 480).
+
+entrada_grupos(E, Entrada) :-
+    Plan = _{permitirTurnoContrario:true,
+      profesores:[_{profesorId:1,turno:"M",dias:"LMV",subgrupo:"P"}],
+      horarios:[
+        _{turno:"M",subgrupo:"P",inicioMin:480,finMin:1080,recesos:[_{inicioMin:720,finMin:750}]},
+        _{turno:"M",subgrupo:"S",inicioMin:510,finMin:1110,recesos:[_{inicioMin:750,finMin:780}]},
+        _{turno:"N",subgrupo:"P",inicioMin:1080,finMin:1320,recesos:[]},
+        _{turno:"N",subgrupo:"S",inicioMin:1110,finMin:1350,recesos:[]}]},
+    Entrada = E.put(_{maxVersiones:1,config:E.config.put(_{soloDisponibilidadDocente:true,
+      dias:[1,2,3,4,5,6],inicioDiaMin:480,finDiaMin:1350,turnoMin:30,organizacionDocente:Plan})}).
+
+test(dos_fases_sin_incumbente_conservan_timeout) :-
+    motor:elegir_fase(_{estado:timeout},_{estado:timeout},Resultado),
+    assertion(Resultado.estado == timeout).
+
+test(segunda_fase_inconclusa_no_afirma_optimo_nominal) :-
+    Inicial = _{estado:optimo,versiones:[_{estado:optimo,costo:0,sinAsignar:[1]}]},
+    motor:elegir_fase(Inicial,_{estado:timeout},Resultado),
+    assertion(Resultado.estado == factible), Resultado.versiones = [V],
+    assertion(\+get_dict(estado,V,_)).
+
+test(turno_contrario_solo_para_reducir_pendientes) :-
+    ejemplo(m2_versiones,Ruta,_), leer_json(Ruta,E), entrada_grupos(E,G),
+    E.sesiones = [S],
+    Entrada = G.put(_{sesiones:[S,S.put(id,5002),S.put(id,5003)],
+      disponibilidades:[
+        _{profesorId:1,cursoId:10,dia:1,inicioMin:480,finMin:540},
+        _{profesorId:1,cursoId:10,dia:1,inicioMin:1080,finMin:1200}]}),
+    resolver(Entrada,Salida), Salida.versiones = [V],
+    assertion(V.sinAsignar == []), assertion(V.turnosContrarios == 2),
+    Plan = Entrada.config.organizacionDocente.put(permitirTurnoContrario,false),
+    resolver(Entrada.put(config,Entrada.config.put(organizacionDocente,Plan)),Nominal),
+    Nominal.versiones = [VN], assertion(length(VN.sinAsignar,2)).
+
+test(no_usa_turno_contrario_si_cabe_en_el_propio) :-
+    ejemplo(m2_versiones,Ruta,_), leer_json(Ruta,E), entrada_grupos(E,G),
+    Entrada = G.put(disponibilidades,[
+      _{profesorId:1,cursoId:10,dia:1,inicioMin:480,finMin:600},
+      _{profesorId:1,cursoId:10,dia:1,inicioMin:1080,finMin:1200}]),
+    resolver(Entrada,Salida), Salida.versiones = [V],
+    assertion(V.sinAsignar == []), assertion(V.turnosContrarios == 0).
+
+test(grupo_mjs_s_sabado_hasta_2230) :-
+    ejemplo(m2_versiones,Ruta,_), leer_json(Ruta,E), entrada_grupos(E,G),
+    Plan = G.config.organizacionDocente.put(profesores,
+      [_{profesorId:1,turno:"N",dias:"MJS",subgrupo:"S"}]),
+    Entrada = G.put(_{config:G.config.put(organizacionDocente,Plan),
+      disponibilidades:[_{profesorId:1,cursoId:10,dia:6,inicioMin:1080,finMin:1380}],
+      fijas:[_{sesionId:5001,dia:6,inicioMin:1290,obligatoria:false}]}),
+    resolver(Entrada,Salida), Salida.versiones = [V], V.asignaciones = [A],
+    assertion(A.dia == 6), assertion(A.inicioMin == 1290),
+    Mala = Entrada.put(fijas,[_{sesionId:5001,inicioMin:1320,obligatoria:false}]),
+    resolver(Mala,NoCabe), NoCabe.versiones = [Pendiente],
+    assertion(Pendiente.sinAsignar == [5001]).
+
+test(grupos_almuerzo_y_dias, [forall(member(Sub-Inicio-Valida,
+    ["P"-660-true,"P"-690-false,"P"-720-false,"P"-750-true,
+     "S"-480-false,"S"-510-true,"S"-690-true,"S"-720-false,"S"-780-true]))]) :-
+    ejemplo(m2_versiones,Ruta,_), leer_json(Ruta,E), entrada_grupos(E,G),
+    Plan = G.config.organizacionDocente.put(profesores,
+      [_{profesorId:1,turno:"M",dias:"LMV",subgrupo:Sub}]),
+    Entrada = G.put(_{config:G.config.put(organizacionDocente,Plan),
+      disponibilidades:[_{profesorId:1,cursoId:10,dia:1,inicioMin:480,finMin:900}],
+      fijas:[_{sesionId:5001,inicioMin:Inicio,obligatoria:false}]}),
+    resolver(Entrada,Salida), Salida.versiones = [V],
+    (Valida == true -> assertion(V.sinAsignar == []) ; assertion(V.sinAsignar == [5001])),
+    resolver(Entrada.put(disponibilidades,
+      [_{profesorId:1,cursoId:10,dia:2,inicioMin:480,finMin:900}]),OtroDia),
+    OtroDia.versiones = [Fuera], assertion(Fuera.sinAsignar == [5001]).
+
 verificar_lote(E, Salida) :-
     Salida.versiones = [Primera|_],
     length(Salida.versiones, N), between(1, E.maxVersiones, N),

@@ -294,7 +294,7 @@ seccionEntrada = objeto "SeccionEntrada" $ \o -> do
   if mat < 0 then fail "matriculados no puede ser negativo." else pure ()
   grupos <- o .: "grupos" >>= mapM (positivo "grupos")
   sesionesEntrada <- o .: "sesiones" >>= mapM (withObject "SesionEntrada" $ \s ->
-    DatosSesion <$> (fmap SesionId <$> s .:? "id") <*> s .: "duracionMin" <*> (s .: "tipoAula" >>= noVacio "tipoAula"))
+    DatosSesion <$> (fmap SesionId <$> s .:? "id") <*> (s .:? "duracionMin" .!= 60) <*> (s .: "tipoAula" >>= noVacio "tipoAula"))
   pure (DatosSeccion (PeriodoId periodo) codigo mat (map GrupoId grupos) sesionesEntrada)
 
 configuracionEntrada :: Value -> Parser Configuracion

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HorarioUTP · Programación académica</title>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/admin.css" />
+  </head>
+  <body>
+    <header class="navbar">
+      <div class="nav-left">
+        <a href="administracion.html" class="logo-container">Horario<span class="utp-highlight">UTP</span></a>
+        <span class="portal-pill" id="rolePill" title="Rol con el que estás usando la demo">Coordinación de Programación</span>
+        <nav class="nav-links" aria-label="Módulos de administración">
+          <button type="button" class="nav-btn is-active" data-module="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span>Inicio</span></button>
+          <button type="button" class="nav-btn" data-module="proposals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Propuestas</span><span class="nav-count" id="pendingCount" aria-label="pendientes"></span></button>
+          <button type="button" class="nav-btn" data-module="planner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M8 13h3v3H8z"/></svg><span>Planificador</span></button>
+          <button type="button" class="nav-btn" data-module="catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/></svg><span>Facultades y cursos</span></button>
+          <button type="button" class="nav-btn" data-module="mof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><path d="M16 4.5a3 3 0 0 1 0 6M21 19c-.4-2.4-1.6-4-3.4-4.8"/></svg><span>Roles y funciones</span></button>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <a href="profesores.html" class="portal-switch">Portal docente</a>
+        <button class="circle-icon-btn" id="notifBtn" aria-controls="notifDropdown" aria-expanded="false" title="Notificaciones" aria-label="Notificaciones">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+        </button>
+        <div class="dropdown-menu" id="notifDropdown">
+          <h4>Notificaciones</h4>
+          <p><strong>Carga docente:</strong> los docentes están listos para planificar el ciclo 2026-I.</p>
+          <p><strong>Disponibilidad:</strong> la matriz refleja las declaraciones de cada docente.</p>
+          <p id="notifProposals"></p>
+        </div>
+        <button class="profile-avatar" id="profileBtn" aria-label="Abrir perfil" aria-controls="profileDropdown" aria-expanded="false">CP</button>
+        <div class="dropdown-menu profile-menu" id="profileDropdown">
+          <div class="profile-head"><span class="org-initials" id="profileInitials">CP</span><div><h4 id="profileRoleName">Coordinador(a) de Programación Académica</h4><p class="muted" id="profileReports"></p></div></div>
+          <p class="profile-mission" id="profileMission"></p>
+          <button type="button" class="btn small" data-module="mof" id="profileMofBtn">Ver funciones y permisos de mi rol</button>
+          <button type="button" class="exit" id="logout">Cerrar sesión</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="admin-workspace">
+      <aside class="admin-sidebar">
+        <div class="admin-sidebar-header">
+          <h3>
+            <span class="sidebar-title">Docentes<small>Elige uno para planificar</small></span>
+            <span class="status-badge" id="totalProfsCountBadge"></span>
+          </h3>
+          <div class="admin-search-box">
+            <div class="search-wrap">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" stroke-linecap="round" /></svg>
+              <input type="search" aria-label="Buscar docente, curso o código" id="searchProfInput" class="admin-search-input" placeholder="Buscar docente, curso o código" />
+            </div>
+            <div class="faculty-chips" id="facultyChips" role="group" aria-label="Filtrar por facultad"></div>
+          </div>
+        </div>
+        <div id="professorsList" class="prof-list"></div>
+        <div class="splitter" tabindex="0" role="separator" aria-label="Ajustar altura de la lista de docentes" aria-orientation="horizontal" aria-controls="professorsList" title="Arrastra o usa las flechas arriba y abajo"></div>
+        <div class="admin-pool-section">
+          <div id="activeProfDetails"></div>
+          <div class="pool-title"><span>Sus cursos</span><small data-requires="planner.edit">Arrástralos a un bloque verde</small></div>
+          <div id="draggableCoursesContainer" class="course-pool"></div>
+        </div>
+      </aside>
+
+      <main class="admin-main-area">
+        <header class="agenda-head">
+          <div>
+            <h2>Agenda académica</h2>
+            <p>Programa los cursos de cada docente en los bloques donde declaró estar disponible.</p>
+          </div>
+          <dl class="agenda-totals" aria-label="Totales semanales">
+            <div><dt>Bloques programados</dt><dd id="assignedSlotsCountBadge">0</dd></div>
+            <div><dt>Horas semanales</dt><dd id="assignedHoursCountBadge">0</dd></div>
+            <div class="is-conflict-total"><dt>Fuera de horario</dt><dd id="conflictCountBadge">0</dd></div>
+          </dl>
+        </header>
+        <ol class="guide-steps" id="plannerGuide" aria-label="Cómo programar" data-requires="planner.edit">
+          <li><b>1</b><span>Elige un docente en la lista de la derecha</span></li>
+          <li><b>2</b><span>Arrastra uno de sus cursos a un bloque <i class="swatch is-free"></i>verde</span></li>
+          <li><b>3</b><span>Repite hasta que su barra de carga se complete</span></li>
+          <li><b>!</b><span>Si una clase sale en <em>rojo</em>, muévela: está fuera de su horario</span></li>
+        </ol>
+        <p class="readonly-note" data-only-without="planner.edit">🔒 Estás en modo consulta. Según el MOF, programar horarios le corresponde a la <strong>Coordinación de Programación</strong>.</p>
+        <div class="toolbar-row">
+          <div class="day-switch" role="group" aria-label="Vista del horario">
+            <button type="button" data-view="todos" aria-pressed="true">Semana</button>
+            <button type="button" data-view="LUNES" aria-pressed="false">Lun</button>
+            <button type="button" data-view="MARTES" aria-pressed="false">Mar</button>
+            <button type="button" data-view="MIERCOLES" aria-pressed="false">Mié</button>
+            <button type="button" data-view="JUEVES" aria-pressed="false">Jue</button>
+            <button type="button" data-view="VIERNES" aria-pressed="false">Vie</button>
+            <button type="button" data-view="SABADO" aria-pressed="false">Sáb</button>
+            <button type="button" data-view="DOMINGO" aria-pressed="false">Dom</button>
+          </div>
+          <div class="agenda-filters">
+            <div class="legend" aria-label="Leyenda">
+              <span><i class="swatch is-free"></i>Docente disponible</span>
+              <span><i class="swatch is-closed"></i>No disponible</span>
+              <span><i class="swatch is-conflict"></i>Clase fuera de horario</span>
+            </div>
+            <details class="menu-details" data-requires="planner.clear">
+              <summary>Acciones</summary>
+              <div class="actions-menu">
+                <button type="button" disabled id="btnAutoGenerateSchedule">Generación automática (próximamente)</button>
+                <button type="button" class="danger" id="btnClearAdminTable">Vaciar cuadrícula</button>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div id="currentProfAvailabilityBanner" class="current-prof-banner"></div>
+
+        <div class="admin-table-scroll-container">
+          <section id="dailySessions" aria-label="Sesiones del día" hidden></section>
+          <table class="utp-matrix-table" id="adminScheduleTable">
+            <thead>
+              <tr>
+                <th class="col-hora" scope="col">Hora</th>
+                <th class="col-day" scope="col">Lunes</th>
+                <th class="col-day" scope="col">Martes</th>
+                <th class="col-day" scope="col">Miércoles</th>
+                <th class="col-day" scope="col">Jueves</th>
+                <th class="col-day" scope="col">Viernes</th>
+                <th class="col-day" scope="col">Sábado</th>
+                <th class="col-day" scope="col">Domingo</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <section class="module-view" id="viewHome" aria-label="Inicio"></section>
+    <section class="module-view" id="viewMof" aria-label="Roles y funciones (MOF)"></section>
+
+    <section class="module-view" id="viewCatalog" hidden aria-labelledby="catalogTitle">
+      <div class="module-head">
+        <div>
+          <h2 id="catalogTitle">Facultades y cursos</h2>
+          <p>La oferta del ciclo: qué cursos hay, de qué facultad son y qué docente dicta cada uno. Los cambios se reflejan al instante en el planificador.</p>
+          <p class="readonly-note" data-only-without="catalog.courses">🔒 Puedes consultar el catálogo. Crear o eliminar cursos y registrar docentes le corresponde a la <strong>Coordinación de Facultad</strong>.</p>
+        </div>
+        <button type="button" class="btn danger small" id="btnResetDemo" data-requires="data.reset">Restaurar datos de demostración</button>
+      </div>
+      <div class="module-grid">
+        <div>
+          <section class="panel">
+            <div class="panel-head"><h3>Facultades</h3><small id="facultyCountLabel"></small></div>
+            <div class="panel-body">
+              <div class="faculty-list" id="facultyList"></div>
+              <button type="button" class="btn add-btn" data-open-modal="faculty" data-requires="catalog.faculties">＋ Nueva facultad</button>
+            </div>
+          </section>
+          <section class="panel help-panel">
+            <div class="panel-body">
+              <h4>¿Cómo se usa?</h4>
+              <ol>
+                <li>Elige una facultad para filtrar sus cursos y docentes.</li>
+                <li>Usa <b>＋ Nuevo curso</b> o <b>＋ Registrar docente</b> para agregar.</li>
+                <li>Con <b>Editar</b> cambias nombre, horas, ambiente o facultad.</li>
+                <li>En <b>Asignar curso</b> eliges qué dicta cada docente.</li>
+              </ol>
+            </div>
+          </section>
+        </div>
+        <div>
+          <section class="panel">
+            <div class="panel-head">
+              <div><h3 id="courseTableTitle">Cursos</h3><small id="courseTableCount"></small></div>
+              <button type="button" class="btn primary small" data-open-modal="course" data-requires="catalog.courses">＋ Nuevo curso</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Curso</th><th>Facultad</th><th>Ambiente</th><th>Docentes</th><th class="col-actions"><span class="sr-only">Acciones</span></th></tr></thead>
+                <tbody id="courseTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <div><h3 id="profTableTitle">Docentes</h3><small id="profTableCount"></small></div>
+              <button type="button" class="btn primary small" data-open-modal="professor" data-requires="catalog.professors">＋ Registrar docente</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Docente</th><th>Facultad</th><th>Cursos que dicta</th><th data-requires="catalog.assign">Asignar curso</th><th class="col-actions"><span class="sr-only">Acciones</span></th></tr></thead>
+                <tbody id="profTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Modales del catálogo -->
+      <dialog class="modal" id="facultyModal" aria-labelledby="facultyModalTitle">
+        <form id="facultyForm" class="modal-card" novalidate>
+          <header class="modal-head"><div><h3 id="facultyModalTitle">Nueva facultad</h3><p class="modal-sub">Las facultades agrupan cursos y docentes.</p></div><button type="button" class="modal-x" data-modal-close aria-label="Cerrar">×</button></header>
+          <div class="modal-body form-grid">
+            <label class="field">Nombre de la facultad<input name="name" required maxlength="60" placeholder="Ej. Arquitectura y Diseño" /></label>
+            <label class="field">Color de identificación<input name="color" type="color" value="#12804b" /><small class="field-hint">Se usa en los puntos y etiquetas de la facultad.</small></label>
+          </div>
+          <footer class="modal-actions"><button type="button" class="btn" data-modal-close>Cancelar</button><button class="btn primary" data-submit>Crear facultad</button></footer>
+        </form>
+      </dialog>
+
+      <dialog class="modal" id="courseModal" aria-labelledby="courseModalTitle">
+        <form id="courseForm" class="modal-card" novalidate>
+          <header class="modal-head"><div><h3 id="courseModalTitle">Nuevo curso</h3><p class="modal-sub">Completa los datos tal como aparecerán en el horario.</p></div><button type="button" class="modal-x" data-modal-close aria-label="Cerrar">×</button></header>
+          <div class="modal-body form-grid two">
+            <label class="field">Código<input name="code" required maxlength="12" placeholder="MED60" /><small class="field-hint" data-hint-code>Único. No se puede cambiar después.</small></label>
+            <label class="field">Horas semanales<input name="hours" type="number" min="1" max="20" value="4" required /></label>
+            <label class="field span-2">Nombre del curso<input name="name" required maxlength="80" placeholder="Histología" /></label>
+            <label class="field span-2">Facultad<select name="faculty" id="courseFacultySelect" required></select></label>
+            <label class="field">Tipo de ambiente<select name="type"><option>Aula</option><option>Laboratorio</option></select></label>
+            <label class="field">Ambiente<input name="room" required maxlength="40" placeholder="Pab. E-101" /></label>
+            <label class="field span-2" data-create-only>Docente que lo dicta (opcional)<select name="prof" id="courseProfSelect"></select></label>
+          </div>
+          <footer class="modal-actions"><button type="button" class="btn" data-modal-close>Cancelar</button><button class="btn primary" data-submit>Crear curso</button></footer>
+        </form>
+      </dialog>
+
+      <dialog class="modal" id="profModal" aria-labelledby="profModalTitle">
+        <form id="profForm" class="modal-card" novalidate>
+          <header class="modal-head"><div><h3 id="profModalTitle">Registrar docente</h3><p class="modal-sub">Podrá programarse cuando se apruebe su disponibilidad.</p></div><button type="button" class="modal-x" data-modal-close aria-label="Cerrar">×</button></header>
+          <div class="modal-body form-grid two">
+            <label class="field span-2">Nombre completo<input name="name" required maxlength="60" placeholder="Mg. Nombre Apellido" /></label>
+            <label class="field">Código<input name="code" required maxlength="12" placeholder="U2026xxxx" /><small class="field-hint" data-hint-code>Único. No se puede cambiar después.</small></label>
+            <label class="field">Carga requerida (h/sem)<input name="assigned" type="number" min="0" max="40" value="0" /></label>
+            <label class="field">Área / departamento<input name="dept" required maxlength="60" placeholder="Medicina Humana" /></label>
+            <label class="field">Facultad<select name="faculty" id="profFacultySelect" required></select></label>
+          </div>
+          <footer class="modal-actions"><button type="button" class="btn" data-modal-close>Cancelar</button><button class="btn primary" data-submit>Registrar docente</button></footer>
+        </form>
+      </dialog>
+    </section>
+
+    <section class="module-view" id="viewProposals" hidden aria-labelledby="proposalsTitle">
+      <div class="module-head">
+        <div>
+          <h2 id="proposalsTitle">Propuestas docentes</h2>
+          <p>Cada docente propone en qué bloques puede dictar y a qué cursos postula. Al aprobar, su disponibilidad y sus cursos pasan al planificador.</p>
+          <p class="readonly-note" data-only-without="proposals.decide">🔒 Modo consulta. Aprobar o rechazar propuestas le corresponde a la <strong>Coordinación de Programación</strong>.</p>
+        </div>
+        <div class="tabs" id="proposalTabs" role="group" aria-label="Filtrar propuestas">
+          <button type="button" data-status="pendiente" aria-pressed="true">Pendientes</button>
+          <button type="button" data-status="aprobada" aria-pressed="false">Aprobadas</button>
+          <button type="button" data-status="rechazada" aria-pressed="false">Rechazadas</button>
+          <button type="button" data-status="todas" aria-pressed="false">Todas</button>
+        </div>
+      </div>
+      <div class="module-grid">
+        <section class="panel">
+          <div class="panel-head"><h3>Bandeja</h3><small id="proposalCountLabel"></small></div>
+          <div class="proposal-list" id="proposalList"></div>
+        </section>
+        <section class="panel"><div class="panel-body" id="proposalDetail"></div></section>
+      </div>
+    </section>
+
+    <main class="signed-out" hidden>
+      <h2>Sesión cerrada</h2>
+      <p>Saliste del planificador local.</p>
+      <button class="exit" id="demoEntry">Abrir la demo local</button>
+    </main>
+
+    <script src="js/core/namespace.js"></script>
+    <script src="js/core/config.js"></script>
+    <script src="js/core/slots.js"></script>
+    <script src="js/core/format.js"></script>
+    <script src="js/core/dom.js"></script>
+    <script src="js/data/professors.seed.js"></script>
+    <script src="js/data/catalog.seed.js"></script>
+    <script src="js/infra/storage.js"></script>
+    <script src="js/infra/state-repository.js"></script>
+    <script src="js/infra/storage-sync.js"></script>
+    <script src="js/domain/schedule-entry.js"></script>
+    <script src="js/data/seed-state.js"></script>
+    <script src="js/domain/state-store.js"></script>
+    <script src="js/domain/catalog-queries.js"></script>
+    <script src="js/domain/schedule-service.js"></script>
+    <script src="js/domain/catalog-service.js"></script>
+    <script src="js/domain/proposal-service.js"></script>
+    <script src="js/domain/roles.js"></script>
+    <script src="js/domain/cycle-insights.js"></script>
+    <script src="js/ui/toast.js"></script>
+    <script src="js/ui/nav-menus.js"></script>
+    <script src="js/ui/session-gate.js"></script>
+    <script src="js/ui/components.js"></script>
+    <script src="js/ui/modal.js"></script>
+    <script src="js/ui/access-control.js"></script>
+    <script src="js/admin/session-grouping.js"></script>
+    <script src="js/admin/schedule-drag-drop.js"></script>
+    <script src="js/admin/schedule-board.js"></script>
+    <script src="js/admin/professor-list-view.js"></script>
+    <script src="js/admin/professor-panel.js"></script>
+    <script src="js/admin/sidebar-splitter.js"></script>
+    <script src="js/admin/planner-controller.js"></script>
+    <script src="js/admin/catalog-templates.js"></script>
+    <script src="js/admin/catalog-view.js"></script>
+    <script src="js/admin/proposal-templates.js"></script>
+    <script src="js/admin/proposals-view.js"></script>
+    <script src="js/admin/home-view.js"></script>
+    <script src="js/admin/mof-view.js"></script>
+    <script src="js/admin/module-router.js"></script>
+    <script src="js/admin/pending-indicator.js"></script>
+    <script src="js/admin/main.js"></script>
+  </body>
+</html>

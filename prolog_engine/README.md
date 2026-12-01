@@ -12,7 +12,13 @@ Para iniciar el servidor desde otro directorio, configura `HORARIO_MOTOR_DIR` co
 
 ## Reglas y búsqueda
 
-Se aplica el [contrato vigente de M2](../docs/ANTES_DE_DESARROLLAR.md#decisiones-aprobadas-del-contrato-del-motor) con H01 a H09. Las franjas corresponden a cada profesor, curso y día. H10 fue retirado por los acuerdos del equipo. Una fija obligatoria se trata como una asignación completa. Si se asigna una sesión con una restricción parcial, respeta todos los campos indicados. S07 cobra un cambio de ubicación únicamente a las sesiones movibles con una previa que sí quedan asignadas.
+La ampliación de grupos se documenta en el [reporte de turnos y almuerzos](../docs/cambios/2026-11-29_1828_M2_grupos-turnos-y-almuerzo.md). `config.organizacionDocente` contiene perfiles por profesor y cuatro ventanas M/N × P/S. Se filtran los candidatos por LMV/MJS, ventana y almuerzo, manteniendo la disponibilidad aprobada. La grilla admite 30 minutos con clases de 60 minutos por defecto. Una primera búsqueda usa el turno propio con la mitad del presupuesto. Si quedan pendientes, el tiempo restante se dedica a ambos turnos. Solo se acepta la ampliación cuando reduce pendientes respecto al primer intento. Las fijas obligatorias ya conservadas se mantienen en ambas fases. El tiempo total comprende las dos fases.
+
+En la fase ampliada la prioridad es cobertura, menor número de sesiones en turno contrario y costo blando. `turnosContrarios` informa el conteo interno de cada solución y no aumenta su campo `costo`. Las versiones mantienen igual cobertura y conteo de turno contrario, ordenadas por costo. El modo docente selecciona un aula informativa canónica para evitar variantes que difieran únicamente por el aula. Si una restricción indica un aula, se conserva esa referencia.
+
+La etapa actual usa `config.soloDisponibilidadDocente: true`, enviado por Haskell. Su base restringe por disponibilidad aprobada y choques del profesor, conservando la habilitación para el curso y la validez de jornada, duración y turno. La organización docente añade las restricciones descritas arriba. No restringe por capacidad, tipo, equipamiento o cruce de aulas, grupos de alumnos ni separación de sesiones de una sección por días. S02 vale cero. Los recesos globales empiezan vacíos y solo se aplican cuando el coordinador los configura. Los almuerzos solicitados se guardan por grupo. Consulta el [reporte previo del alcance docente](../docs/cambios/2026-11-29_1754_M2_disponibilidad-docente.md).
+
+Al omitir ese campo o enviarlo como false se conserva el modo histórico H01 a H09 para las instancias de referencia anteriores. Las franjas corresponden a cada profesor, curso y día. H10 fue retirado por los acuerdos del equipo. Una fija obligatoria se trata como una asignación completa. Si se asigna una sesión con una restricción parcial, respeta todos los campos indicados. S07 cobra un cambio de ubicación únicamente a las sesiones movibles con una previa que sí quedan asignadas.
 
 El dominio CLP(FD) de cada sesión contiene las combinaciones válidas de profesor, día y turno y un dominio separado de aulas. La búsqueda recorre primero las fijas obligatorias y después las sesiones con menos opciones. Un índice registra los turnos ocupados por profesor, aula y grupo, y los días ocupados por sección. Los minutos de inicio se calculan desde la hora inicial de la jornada.
 
@@ -26,7 +32,7 @@ Una respuesta exitosa siempre contiene `versiones`. El lote es `optimo` cuando l
 swipl -q -f none -s prolog_engine/tests/motor_tests.pl -g run_tests -t halt
 ```
 
-La suite ejecuta el proceso para cada par dorado de `contracts/ejemplos/`. Verifica por separado H01 a H09, fijas, cobertura, puntaje, orden de las alternativas y la respuesta ante una entrada rota.
+La suite ejecuta el proceso para cada par dorado de `contracts/ejemplos/`. Verifica por separado H01 a H09 en el modo histórico, fijas, cobertura, puntaje, orden de las alternativas y la respuesta ante una entrada rota. También verifica que el modo docente permita simultaneidad de profesores distintos en una misma aula, grupo y sección, ignore capacidad y tipo de aula, y conserve el choque docente y los recesos explícitos.
 
 ## Spike de viabilidad
 

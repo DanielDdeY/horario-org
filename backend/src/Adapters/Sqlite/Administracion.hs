@@ -68,6 +68,9 @@ import Data.Maybe (catMaybes, isJust)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
+import qualified Data.Text.Encoding as TE
+import qualified Data.ByteString.Lazy as BL
+import Data.Aeson (encode)
 import Database.SQLite.Simple
 import Domain.Tipos
 
@@ -513,6 +516,10 @@ guardarConfiguracion bd config = operar bd $ \c -> do
     execute c "INSERT INTO configuracion_dias (periodo_id, orden, dia) VALUES (?, ?, ?)" (p, orden, diaAEntero d)
   forM_ (zip [0 :: Int ..] (recesos config)) $ \(orden, Intervalo i f) ->
     execute c "INSERT INTO configuracion_recesos (periodo_id, orden, inicio_min, fin_min) VALUES (?, ?, ?, ?)" (p, orden, i, f)
+  execute c "DELETE FROM organizacion_docente WHERE periodo_id = ?" (Only p)
+  forM_ (organizacionDocente config) $ \plan ->
+    execute c "INSERT INTO organizacion_docente (periodo_id, datos_json) VALUES (?, ?)"
+      (p, TE.decodeUtf8 (BL.toStrict (encode (organizacionAJson plan))))
   maybe (Left (FalloBase "La configuración no se pudo releer.")) Right <$> leerConfiguracion c (PeriodoId p)
 
 -- | Mayor período con configuración.

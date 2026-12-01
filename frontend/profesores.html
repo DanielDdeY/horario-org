@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HorarioUTP · Portal docente</title>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/profesores.css" />
+  </head>
+  <body>
+    <header class="navbar">
+      <div class="nav-left">
+        <a href="profesores.html" class="logo-container">Horario<span class="utp-highlight">UTP</span></a>
+        <span class="portal-pill">Portal docente</span>
+        <nav class="nav-links" aria-label="Secciones del portal docente">
+          <button type="button" class="nav-btn is-active" data-nav-tab="availability" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m9 14 2 2 4-4"/></svg>
+            <span>Mi disponibilidad</span>
+          </button>
+          <button type="button" class="nav-btn" data-nav-tab="schedule">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>Mi horario</span>
+          </button>
+          <button type="button" class="nav-btn" data-nav-tab="history">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <span>Mis propuestas</span>
+          </button>
+        </nav>
+        <div class="nav-side-note" aria-hidden="true">
+          <strong>Ciclo 2026-I</strong>
+          <span>Marca tus bloques disponibles y envía tu propuesta a coordinación.</span>
+        </div>
+      </div>
+      <div class="nav-right">
+        <a href="administracion.html" class="portal-switch">Ir a administración</a>
+        <button class="circle-icon-btn" id="notifBtn" aria-controls="notifDropdown" aria-expanded="false" title="Notificaciones" aria-label="Notificaciones">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+          <span class="notif-badge" id="notifDot" hidden></span>
+        </button>
+        <div class="dropdown-menu" id="notifDropdown"></div>
+        <button class="profile-avatar" id="profileBtn" aria-label="Abrir mi perfil" aria-controls="profileDropdown" aria-expanded="false">--</button>
+        <div class="dropdown-menu" id="profileDropdown"></div>
+      </div>
+    </header>
+
+    <div class="admin-workspace prof-portal">
+      <aside class="admin-sidebar">
+        <div class="admin-sidebar-header">
+          <h3>
+            <span class="sidebar-title">Mi portal<small>Propón tu horario y tus cursos</small></span>
+            <span class="status-badge">Ciclo 2026-I</span>
+          </h3>
+          <label class="viewas">Sesión de demostración · ver como<select id="viewAsSelect"></select></label>
+        </div>
+        <div class="admin-pool-section">
+          <div id="profSheet"></div>
+          <div class="pool-title"><span>Cursos a los que postulo</span><small id="chosenCount"></small></div>
+          <div class="faculty-chips" id="courseChips" role="group" aria-label="Filtrar cursos"></div>
+          <div id="courseList" class="course-pool"></div>
+        </div>
+      </aside>
+
+      <main class="admin-main-area">
+        <header class="agenda-head">
+          <div>
+            <h2 id="mainTitle">Mi disponibilidad</h2>
+            <p id="mainSub"></p>
+          </div>
+          <dl class="agenda-totals" aria-label="Resumen">
+            <div><dt id="totALabel"></dt><dd id="totA">0</dd></div>
+            <div><dt id="totBLabel"></dt><dd id="totB">0</dd></div>
+          </dl>
+        </header>
+        <ol class="guide-steps" id="profGuide" aria-label="Cómo enviar tu propuesta">
+          <li><b>1</b><span>Elige los cursos a los que postulas en el panel izquierdo</span></li>
+          <li><b>2</b><span>Haz clic o arrastra en la grilla para marcar bloques <i class="swatch is-new"></i>nuevos</span></li>
+          <li><b>3</b><span>Añade un comentario opcional y pulsa <strong>Enviar propuesta</strong></span></li>
+        </ol>
+        <div class="toolbar-row">
+          <div class="day-switch" role="group" aria-label="Secciones del portal">
+            <button type="button" data-tab="availability" aria-pressed="true">Disponibilidad</button>
+            <button type="button" data-tab="schedule" aria-pressed="false">Mi horario</button>
+            <button type="button" data-tab="history" aria-pressed="false">Mis propuestas</button>
+          </div>
+          <div class="agenda-filters" id="availToolbar">
+            <div class="legend" aria-label="Leyenda">
+              <span><i class="swatch is-keep"></i>Disponible</span>
+              <span><i class="swatch is-new"></i>Nuevo</span>
+              <span><i class="swatch is-drop"></i>Se retira</span>
+              <span><i class="swatch is-class"></i>Tienes clase</span>
+            </div>
+            <span class="paint-hint">Haz clic o arrastra para marcar</span>
+            <details class="menu-details">
+              <summary>Rellenar</summary>
+              <div class="actions-menu" id="fillMenu"></div>
+            </details>
+          </div>
+        </div>
+        <div class="current-prof-banner" id="profBanner"></div>
+        <div class="admin-table-scroll-container">
+          <table class="utp-matrix-table" id="profTable">
+            <thead>
+              <tr>
+                <th class="col-hora" scope="col">Hora</th>
+                <th class="col-day" scope="col">Lunes</th>
+                <th class="col-day" scope="col">Martes</th>
+                <th class="col-day" scope="col">Miércoles</th>
+                <th class="col-day" scope="col">Jueves</th>
+                <th class="col-day" scope="col">Viernes</th>
+                <th class="col-day" scope="col">Sábado</th>
+                <th class="col-day" scope="col">Domingo</th>
+              </tr>
+            </thead>
+            <tbody id="profTableBody"></tbody>
+          </table>
+          <section id="historyView" class="prop-history" aria-label="Mis propuestas" hidden></section>
+        </div>
+        <footer class="submit-bar" id="submitBar">
+          <label class="submit-note">Mensaje para coordinación (opcional)
+            <textarea id="noteInput" rows="1" maxlength="400" placeholder="Ej. Puedo dictar Bioestadística; tengo maestría en estadística aplicada."></textarea>
+          </label>
+          <button type="button" class="btn" id="btnDiscard" hidden>Descartar cambios</button>
+          <button type="button" class="btn primary" id="btnSend">Enviar propuesta</button>
+        </footer>
+      </main>
+    </div>
+
+    <main class="signed-out" hidden>
+      <div class="signed-out-card">
+        <span class="logo-container">Horario<span class="utp-highlight">UTP</span></span>
+        <span class="portal-pill">Portal docente</span>
+        <h2>Sesión cerrada</h2>
+        <p>Has salido del portal docente. Vuelve a ingresar para gestionar tu disponibilidad horaria y revisar el estado de tus propuestas.</p>
+        <div class="signed-out-actions">
+          <button type="button" class="btn primary" id="demoEntry">Volver a entrar al portal</button>
+          <a href="administracion.html" class="btn">Ir a administración</a>
+        </div>
+      </div>
+    </main>
+
+    <script src="js/core/namespace.js"></script>
+    <script src="js/core/config.js"></script>
+    <script src="js/core/slots.js"></script>
+    <script src="js/core/format.js"></script>
+    <script src="js/core/dom.js"></script>
+    <script src="js/data/professors.seed.js"></script>
+    <script src="js/data/catalog.seed.js"></script>
+    <script src="js/infra/storage.js"></script>
+    <script src="js/infra/state-repository.js"></script>
+    <script src="js/infra/storage-sync.js"></script>
+    <script src="js/domain/schedule-entry.js"></script>
+    <script src="js/data/seed-state.js"></script>
+    <script src="js/domain/state-store.js"></script>
+    <script src="js/domain/catalog-queries.js"></script>
+    <script src="js/domain/schedule-service.js"></script>
+    <script src="js/domain/catalog-service.js"></script>
+    <script src="js/domain/proposal-service.js"></script>
+    <script src="js/ui/toast.js"></script>
+    <script src="js/ui/nav-menus.js"></script>
+    <script src="js/ui/session-gate.js"></script>
+    <script src="js/ui/components.js"></script>
+    <script src="js/ui/modal.js"></script>
+    <script src="js/profesores/draft-repository.js"></script>
+    <script src="js/profesores/fill-presets.js"></script>
+    <script src="js/profesores/portal-model.js"></script>
+    <script src="js/profesores/tabs.js"></script>
+    <script src="js/profesores/profile-view.js"></script>
+    <script src="js/profesores/course-selector.js"></script>
+    <script src="js/profesores/availability-painter.js"></script>
+    <script src="js/profesores/portal-controller.js"></script>
+    <script src="js/profesores/main.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const navBtns = Array.from(document.querySelectorAll("[data-nav-tab]"));
+        const tabBtns = Array.from(document.querySelectorAll(".day-switch button[data-tab]"));
+        const guide = document.getElementById("profGuide");
+
+        const syncSidebarNav = () => {
+          const activeTabBtn = tabBtns.find((b) => b.getAttribute("aria-pressed") === "true");
+          const current = activeTabBtn ? activeTabBtn.dataset.tab : "availability";
+          navBtns.forEach((btn) => {
+            const match = btn.dataset.navTab === current;
+            btn.classList.toggle("is-active", match);
+            if (match) btn.setAttribute("aria-current", "page");
+            else btn.removeAttribute("aria-current");
+          });
+          if (guide) guide.hidden = current !== "availability";
+        };
+
+        navBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const target = tabBtns.find((t) => t.dataset.tab === btn.dataset.navTab);
+            if (target) target.click();
+          });
+        });
+
+        const observer = new MutationObserver(syncSidebarNav);
+        tabBtns.forEach((btn) => observer.observe(btn, { attributes: true, attributeFilter: ["aria-pressed"] }));
+        syncSidebarNav();
+      });
+    </script>
+  </body>
+</html>

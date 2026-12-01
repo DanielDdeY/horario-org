@@ -1183,10 +1183,10 @@ components:
         cerrada: { type: boolean, description: Una sesión cerrada no participa en los horarios. }
     SesionEntrada:
       type: object
-      required: [duracionMin, tipoAula]
+      required: [tipoAula]
       properties:
         id: { type: integer, minimum: 1, description: Omitir para crear una sesión nueva. }
-        duracionMin: { type: integer, minimum: 1 }
+        duracionMin: { type: integer, minimum: 1, default: 60 }
         tipoAula: { type: string, minLength: 1 }
     Seccion:
       type: object
@@ -1256,7 +1256,7 @@ components:
         finDiaMin: { $ref: '#/components/schemas/Minuto' }
         turnoMin:
           type: integer
-          enum: [45, 50, 60, 90]
+          enum: [30, 45, 50, 60, 90]
         recesos:
           type: array
           description: Valen todos los días activos.
@@ -1265,6 +1265,48 @@ components:
         toleranciaHuecoMin: { type: integer, minimum: 0, default: 0 }
         consecutivoMaxMin: { type: integer, minimum: 0, default: 30 }
         timeoutSeg: { type: integer, minimum: 1, description: El servidor lo limita a un máximo configurado. }
+        organizacionDocente:
+          allOf:
+            - { $ref: '#/components/schemas/OrganizacionDocente' }
+          nullable: true
+          description: Opcional por período. Sin organización se conserva el modo docente anterior.
+    GrupoDocente:
+      type: object
+      required: [profesorId, turno, dias, subgrupo]
+      properties:
+        profesorId: { type: integer, minimum: 1 }
+        turno: { type: string, enum: [M, N] }
+        dias: { type: string, enum: [LMV, MJS] }
+        subgrupo: { type: string, enum: [P, S] }
+    HorarioGrupo:
+      type: object
+      required: [turno, subgrupo, inicioMin, finMin]
+      properties:
+        turno: { type: string, enum: [M, N] }
+        subgrupo: { type: string, enum: [P, S] }
+        inicioMin: { $ref: '#/components/schemas/Minuto' }
+        finMin: { $ref: '#/components/schemas/Minuto' }
+        recesos:
+          type: array
+          default: []
+          items: { $ref: '#/components/schemas/Intervalo' }
+    OrganizacionDocente:
+      type: object
+      required: [profesores]
+      properties:
+        permitirTurnoContrario:
+          type: boolean
+          default: true
+          description: Intenta primero el turno propio. Solo acepta la ampliación si reduce los pendientes encontrados.
+        profesores:
+          type: array
+          items: { $ref: '#/components/schemas/GrupoDocente' }
+        horarios:
+          type: array
+          minItems: 4
+          maxItems: 4
+          description: Ventanas M/P, M/S, N/P y N/S. Si se omite usa los horarios y almuerzos acordados.
+          items: { $ref: '#/components/schemas/HorarioGrupo' }
     ConfiguracionRespuesta:
       allOf:
         - { $ref: '#/components/schemas/Configuracion' }
@@ -1298,7 +1340,7 @@ components:
         origen: { $ref: '#/components/schemas/OrigenAsignacion' }
     CodigoReglaDura:
       type: string
-      enum: [H01, H02, H03, H04, H05, H06, H07, H08, H09]
+      enum: [H01, H02, H03, H04, H05, H06, H07, H08, H09, H11]
     CodigoReglaBlanda:
       type: string
       enum: [S01, S02, S07]

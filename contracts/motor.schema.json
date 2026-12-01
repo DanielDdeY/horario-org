@@ -40,10 +40,12 @@
     "config": {
       "type": "object",
       "properties": {
+        "soloDisponibilidadDocente": { "type": "boolean", "default": false },
         "dias": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/dia" } },
         "inicioDiaMin": { "$ref": "#/$defs/inicio" },
         "finDiaMin": { "$ref": "#/$defs/fin" },
-        "turnoMin": { "enum": [45, 50, 60, 90] },
+        "turnoMin": { "enum": [30, 45, 50, 60, 90] },
+        "organizacionDocente": { "oneOf": [{ "$ref": "#/$defs/organizacionDocente" }, { "type": "null" }] },
         "recesos": { "type": "array", "items": { "$ref": "#/$defs/intervalo" } },
         "pesos": { "$ref": "#/$defs/pesos" },
         "toleranciaHuecoMin": { "$ref": "#/$defs/cantidad" },
@@ -51,6 +53,39 @@
         "timeoutSeg": { "$ref": "#/$defs/id" }
       },
       "required": ["dias", "inicioDiaMin", "finDiaMin", "turnoMin", "recesos", "pesos", "toleranciaHuecoMin", "consecutivoMaxMin", "timeoutSeg"],
+      "additionalProperties": false
+    },
+    "grupoDocente": {
+      "type": "object",
+      "properties": {
+        "profesorId": { "$ref": "#/$defs/id" },
+        "turno": { "enum": ["M", "N"] },
+        "dias": { "enum": ["LMV", "MJS"] },
+        "subgrupo": { "enum": ["P", "S"] }
+      },
+      "required": ["profesorId", "turno", "dias", "subgrupo"],
+      "additionalProperties": false
+    },
+    "horarioGrupo": {
+      "type": "object",
+      "properties": {
+        "turno": { "enum": ["M", "N"] },
+        "subgrupo": { "enum": ["P", "S"] },
+        "inicioMin": { "$ref": "#/$defs/inicio" },
+        "finMin": { "$ref": "#/$defs/fin" },
+        "recesos": { "type": "array", "items": { "$ref": "#/$defs/intervalo" } }
+      },
+      "required": ["turno", "subgrupo", "inicioMin", "finMin", "recesos"],
+      "additionalProperties": false
+    },
+    "organizacionDocente": {
+      "type": "object",
+      "properties": {
+        "permitirTurnoContrario": { "type": "boolean" },
+        "profesores": { "type": "array", "items": { "$ref": "#/$defs/grupoDocente" } },
+        "horarios": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "$ref": "#/$defs/horarioGrupo" } }
+      },
+      "required": ["permitirTurnoContrario", "profesores", "horarios"],
       "additionalProperties": false
     },
     "profesor": {
@@ -147,6 +182,7 @@
       "type": "object",
       "properties": {
         "estado": { "$ref": "#/$defs/estadoExistoso" },
+        "turnosContrarios": { "$ref": "#/$defs/cantidad" },
         "costo": { "$ref": "#/$defs/cantidad" },
         "asignaciones": { "type": "array", "items": { "$ref": "#/$defs/asignacion" } },
         "sinAsignar": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }

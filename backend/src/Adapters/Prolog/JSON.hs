@@ -13,17 +13,20 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Domain.Tipos
+import Adapters.Sqlite.Codificacion (organizacionAJson)
 import UseCases.Solver
 
 codificarSolicitud :: SolicitudSolver -> BS.ByteString
 codificarSolicitud solicitud = Lazy.toStrict $ encode $ object
   [ "version" .= (1 :: Int)
   , "config" .= object
-    [ "dias" .= map numeroDia (diasActivos config)
+    [ "soloDisponibilidadDocente" .= True
+    , "dias" .= map numeroDia (diasActivos config)
     , "inicioDiaMin" .= inicioMin (jornada config)
     , "finDiaMin" .= finMin (jornada config)
     , "turnoMin" .= case turno config of
-        Min45 -> 45 :: Int
+        Min30 -> 30 :: Int
+        Min45 -> 45
         Min50 -> 50
         Min60 -> 60
         Min90 -> 90
@@ -34,6 +37,7 @@ codificarSolicitud solicitud = Lazy.toStrict $ encode $ object
     , "toleranciaHuecoMin" .= toleranciaHuecoMin config
     , "consecutivoMaxMin" .= consecutivoMaxMin config
     , "timeoutSeg" .= timeoutSeg config
+    , "organizacionDocente" .= fmap organizacionAJson (organizacionDocente config)
     ]
   , "profesores" .=
     [ object ["id" .= idProfesor docente, "cursosAptos" .= map idCurso (Set.toAscList materias)]

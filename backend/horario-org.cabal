@@ -11,6 +11,7 @@ library
     UseCases.Repositorio
     UseCases.Solver
     Domain.Disponibilidad
+    Domain.GruposDocentes
     Domain.Validador
     UseCases.Errores
     UseCases.Horarios
@@ -31,6 +32,7 @@ library
     Adapters.Api.Trabajos
     Adapters.Api.Servidor
     Adapters.Api.Configuracion
+    Adapters.Api.Frontend
   build-depends:
     aeson >= 2.2 && < 3,
     async >= 2.2 && < 2.3,
