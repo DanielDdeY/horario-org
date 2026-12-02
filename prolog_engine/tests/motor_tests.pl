@@ -251,6 +251,37 @@ test(grupos_almuerzo_y_dias, [forall(member(Sub-Inicio-Valida,
       [_{profesorId:1,cursoId:10,dia:2,inicioMin:480,finMin:900}]),OtroDia),
     OtroDia.versiones = [Fuera], assertion(Fuera.sinAsignar == [5001]).
 
+test(aulas_exclusivas_y_cursos_especiales) :-
+    ejemplo(m2_versiones,Ruta,_), leer_json(Ruta,E), E.sesiones = [S], E.aulas = [A],
+    Plan = _{aulasDisponibles:[301,302],cursosEspeciales:[10],aulasEspeciales:[
+      _{aulaId:301,permisos:[_{cursoId:10,profesorId:1}]}]},
+    Entrada = E.put(_{maxVersiones:1,config:E.config.put(_{soloDisponibilidadDocente:true,politicaAulas:Plan}),
+      aulas:[A,A.put(id,302),A.put(id,303)],
+      sesiones:[S,S.put(_{id:5002,cursoId:11}),S.put(_{id:5003,cursoId:12})],
+      profesores:[_{id:1,cursosAptos:[10]},_{id:2,cursosAptos:[11]},_{id:3,cursosAptos:[12]}],
+      disponibilidades:[
+        _{profesorId:1,cursoId:10,dia:1,inicioMin:480,finMin:540},
+        _{profesorId:2,cursoId:11,dia:1,inicioMin:480,finMin:540},
+        _{profesorId:3,cursoId:12,dia:1,inicioMin:480,finMin:540}]}),
+    resolver(Entrada,Salida), Salida.versiones = [V],
+    assertion(length(V.asignaciones,2)), assertion(length(V.sinAsignar,1)),
+    assertion(member(_{sesionId:5001,profesorId:1,aulaId:301,dia:1,inicioMin:480},V.asignaciones)),
+    forall((member(U,V.asignaciones), U.sesionId =\= 5001),assertion(U.aulaId == 302)).
+
+test(aula_especial_filtra_profesor_habilitado_sin_permiso) :-
+    ejemplo(m2_versiones,Ruta,_), leer_json(Ruta,E),
+    Plan = _{aulasDisponibles:[301],cursosEspeciales:[10],aulasEspeciales:[
+      _{aulaId:301,permisos:[_{cursoId:10,profesorId:2}]}]},
+    Entrada = E.put(_{maxVersiones:1,config:E.config.put(_{soloDisponibilidadDocente:true,politicaAulas:Plan}),
+      profesores:[_{id:1,cursosAptos:[10]},_{id:2,cursosAptos:[10]}],
+      disponibilidades:[
+        _{profesorId:1,cursoId:10,dia:1,inicioMin:480,finMin:540},
+        _{profesorId:2,cursoId:10,dia:1,inicioMin:480,finMin:540}]}),
+    resolver(Entrada,Salida), Salida.versiones = [V], V.asignaciones = [U],
+    assertion(U.profesorId == 2),
+    resolver(Entrada.put(fijas,[_{sesionId:5001,profesorId:1,obligatoria:false}]),Restringida),
+    Restringida.versiones = [Pendiente], assertion(Pendiente.sinAsignar == [5001]).
+
 verificar_lote(E, Salida) :-
     Salida.versiones = [Primera|_],
     length(Salida.versiones, N), between(1, E.maxVersiones, N),

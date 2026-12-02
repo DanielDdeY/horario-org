@@ -1270,6 +1270,42 @@ components:
             - { $ref: '#/components/schemas/OrganizacionDocente' }
           nullable: true
           description: Opcional por período. Sin organización se conserva el modo docente anterior.
+        politicaAulas:
+          allOf:
+            - { $ref: '#/components/schemas/PoliticaAulas' }
+          nullable: true
+          description: Activa ocupación exclusiva de las aulas enumeradas y permisos por curso y profesor para las especiales.
+    PoliticaAulas:
+      type: object
+      required: [aulasDisponibles, cursosEspeciales, aulasEspeciales]
+      properties:
+        aulasDisponibles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+        cursosEspeciales:
+          type: array
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+        aulasEspeciales:
+          type: array
+          items: { $ref: '#/components/schemas/AulaEspecial' }
+    AulaEspecial:
+      type: object
+      required: [aulaId, permisos]
+      properties:
+        aulaId: { type: integer, minimum: 1 }
+        permisos:
+          type: array
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/PermisoAula' }
+    PermisoAula:
+      type: object
+      required: [cursoId, profesorId]
+      properties:
+        cursoId: { type: integer, minimum: 1 }
+        profesorId: { type: integer, minimum: 1 }
     GrupoDocente:
       type: object
       required: [profesorId, turno, dias, subgrupo]
@@ -1340,7 +1376,7 @@ components:
         origen: { $ref: '#/components/schemas/OrigenAsignacion' }
     CodigoReglaDura:
       type: string
-      enum: [H01, H02, H03, H04, H05, H06, H07, H08, H09, H11]
+      enum: [H01, H02, H03, H04, H05, H06, H07, H08, H09, H11, H12]
     CodigoReglaBlanda:
       type: string
       enum: [S01, S02, S07]

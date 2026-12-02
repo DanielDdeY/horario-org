@@ -1,5 +1,5 @@
 C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\horario-org.cabal:
-  hash: 291fc7ef865c9ef70048aea9236651beef07bc5465cd17935c1e343171fb7d60
+  hash: 25e65172d0d63fc7b9ad34260d2dfeb8f570f5a45a4f56b7dc224468a38e1813
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Api\Autenticacion.hs
 : hash: 597d6be87dc957a2a45c2706be8e842cc665a039c8c18e20ef155b02dad745e4
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Api\Configuracion.hs
@@ -15,31 +15,33 @@ C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Api\Trabajos.hs
 : hash: 910c439a990af332e46dfb54757ef35a122389f9d6f1bd46de3d6d275b42faf8
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Prolog\JSON.hs
-: hash: edabf103adfac94f6f7a3659944adef56ac03ac533645730c7906efc27223fd9
+: hash: 452de89e29f57214fc07728be1fe3f3170a9506a78dc451dd126ed66e8a29dd2
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Prolog\Proceso.hs
 : hash: 5ce898fa5e45e5127437b3278690091c017ae0f73251d722cb26eccb042d01a9
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Sqlite\Administracion.hs
-: hash: e196b53eee68d8df28c8648b8334387c58fbc1eb9eb5beccf4c10be701781f09
+: hash: 072ab10ae003454341be1cdee95559c385485bf97a876017a0b4641ee4f0225e
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Sqlite\Codificacion.hs
-: hash: 387e3958375c6d5bfbee6a3aa68ad9d72cf414d387dc8b599ad06c00594e3b8e
+: hash: 9484ea482b7cb323cf8f9c34768fe74e743bcd4296e7c8eecfd93b6c2d9fbb07
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Sqlite\Conexion.hs
 : hash: 644691682bc3442ea1f641291d95466432b725f91bd1cd95d90afba8dfb5d0d2
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Sqlite\Migraciones.hs
 : hash: 5701ae76f72750813e7c755ea227a0757f1a5cc455ccc2308e5c2907744c86c4
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Sqlite\Repositorio.hs
-: hash: 05c3d048279dc56c77adfd08e75dc0a118455a7c8d8ec481b3282d4d2c6d4dd7
+: hash: 854b54022ad35e1fe104138781f8614dc9b12af8e4f2aeca0f382e69f27a547a
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Sqlite\Trabajos.hs
 : hash: 58ff81aaa2af15122be9373569e4a2697cb081fd2d9f4caba7288d89f95d1cac
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Adapters\Sqlite\Usuarios.hs
 : hash: e0d91f468225df5589b2faba32be09e35f635ca0e1b8ccae2d099c59c6348198
+? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Domain\AulasEspeciales.hs
+: hash: f2d329399c93944369a3164c5b7850348d434e0352afc4903d4bd9da141556aa
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Domain\Disponibilidad.hs
 : hash: 4f33ab9d9665ea1ff55ff1d06c9f4ba00b491ba6c4ec6963a1de5213bdd93cb7
 ? C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Domain\GruposDocentes.hs
 : hash: 713249b4b760a8e3288e9288c5655a8837ee60f7c76a9f619f7cb275f0aa06bf
 C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Domain\Tipos.hs:
-  hash: 8977945820844f194b9c6526b3a0b489c3ab2321953a89b11df51bf7eb8feec3
+  hash: 3262bac28e2c3c576c5050ca805976aceae36b2a81fadd9934e41b37374b703e
 C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\Domain\Validador.hs:
-  hash: dd0de1a65e4c15335635bbf932ce35631b0bcfe5031712763b8874c2a2441fc0
+  hash: 5c175f9f3a615e5159c95094908abc1d376a3bcfb172154e347bdcee83d0cc4c
 C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\UseCases\Docentes.hs:
   hash: bfb101000dc150f59aff4373fff79750cc5debf923421ae00277d3b69254d820
 C:\Users\Windows 10\.codex\.chatgpt-projects\g-p-6a1e5422089c819180d527b7c65264d8\horario-org\backend\src\UseCases\Errores.hs:

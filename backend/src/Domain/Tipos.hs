@@ -51,10 +51,27 @@ data Configuracion = Configuracion
   , consecutivoMaxMin :: Int
   , timeoutSeg :: Int
   , organizacionDocente :: Maybe OrganizacionDocente
+  , politicaAulas :: Maybe PoliticaAulas
   }
   deriving (Eq, Show)
 
 data JornadaDocente = Manana | Noche deriving (Eq, Ord, Show)
+
+data PermisoAula = PermisoAula
+  { cursoDelPermiso :: CursoId
+  , profesorDelPermiso :: ProfesorId
+  } deriving (Eq, Ord, Show)
+
+data AulaEspecial = AulaEspecial
+  { aulaDelPermiso :: AulaId
+  , permisosDelAula :: [PermisoAula]
+  } deriving (Eq, Show)
+
+data PoliticaAulas = PoliticaAulas
+  { aulasDisponibles :: [AulaId]
+  , cursosEspeciales :: [CursoId]
+  , permisosAulasEspeciales :: [AulaEspecial]
+  } deriving (Eq, Show)
 data GrupoDias = LMV | MJS deriving (Eq, Show)
 data SubgrupoDocente = P | S deriving (Eq, Ord, Show)
 
@@ -211,7 +228,7 @@ data SolicitudGeneracion = SolicitudGeneracion
   }
   deriving (Eq, Show)
 
-data ReglaDura = H01 | H02 | H03 | H04 | H05 | H06 | H07 | H08 | H09 | H11
+data ReglaDura = H01 | H02 | H03 | H04 | H05 | H06 | H07 | H08 | H09 | H11 | H12
   deriving (Eq, Ord, Show)
 
 data ReglaBlanda = S01 | S02 | S07

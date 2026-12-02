@@ -28,6 +28,8 @@ module Adapters.Sqlite.Codificacion
   , intervaloDeJson
   , organizacionAJson
   , organizacionDeJson
+  , politicaAulasAJson
+  , politicaAulasDeJson
   ) where
 
 import Data.Aeson
@@ -35,6 +37,7 @@ import Data.Aeson.Types (Parser)
 import Data.Text (Text)
 import Domain.Tipos
 import Domain.GruposDocentes (horariosPorDefecto, organizacionValida)
+import Domain.AulasEspeciales (politicaValida)
 
 diaAEntero :: Dia -> Int
 diaAEntero d = case d of
@@ -189,6 +192,7 @@ configuracionAJson c = object
   , "consecutivoMaxMin" .= consecutivoMaxMin c
   , "timeoutSeg" .= timeoutSeg c
   , "organizacionDocente" .= fmap organizacionAJson (organizacionDocente c)
+  , "politicaAulas" .= fmap politicaAulasAJson (politicaAulas c)
   ]
 
 configuracionDeJson :: Value -> Parser Configuracion
@@ -206,7 +210,27 @@ configuracionDeJson = withObject "Configuracion" $ \o -> do
   consecutivo <- o .:? "consecutivoMaxMin" .!= 30
   tiempo <- o .: "timeoutSeg"
   organizacion <- o .:? "organizacionDocente" >>= traverse organizacionDeJson
-  pure (Configuracion (PeriodoId periodo) dias (Intervalo inicio fin) t rs ps tolerancia consecutivo tiempo organizacion)
+  salas <- o .:? "politicaAulas" >>= traverse politicaAulasDeJson
+  pure (Configuracion (PeriodoId periodo) dias (Intervalo inicio fin) t rs ps tolerancia consecutivo tiempo organizacion salas)
+
+politicaAulasAJson :: PoliticaAulas -> Value
+politicaAulasAJson p = object
+  [ "aulasDisponibles" .= [i | AulaId i <- aulasDisponibles p]
+  , "cursosEspeciales" .= [i | CursoId i <- cursosEspeciales p]
+  , "aulasEspeciales" .= [object ["aulaId" .= i, "permisos" .=
+      [object ["cursoId" .= c, "profesorId" .= d] | PermisoAula (CursoId c) (ProfesorId d) <- permisosDelAula a]]
+      | a <- permisosAulasEspeciales p, let AulaId i = aulaDelPermiso a]
+  ]
+
+politicaAulasDeJson :: Value -> Parser PoliticaAulas
+politicaAulasDeJson = withObject "PoliticaAulas" $ \o -> do
+  salas <- map AulaId <$> o .: "aulasDisponibles"
+  cursos <- map CursoId <$> o .: "cursosEspeciales"
+  especiales <- o .: "aulasEspeciales" >>= mapM (withObject "AulaEspecial" $ \a ->
+    AulaEspecial <$> (AulaId <$> a .: "aulaId") <*> (a .: "permisos" >>= mapM
+      (withObject "PermisoAula" $ \r -> PermisoAula <$> (CursoId <$> r .: "cursoId") <*> (ProfesorId <$> r .: "profesorId"))))
+  let politica = PoliticaAulas salas cursos especiales
+  if politicaValida politica then pure politica else fail "Política de aulas inválida o con referencias duplicadas."
 
 organizacionAJson :: OrganizacionDocente -> Value
 organizacionAJson o = object

@@ -3,12 +3,13 @@
 const $ = (selector) => document.querySelector(selector);
 const dias = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const estado = { datos: null, usuario: -1, alternativas: [], horario: null, editando: null, ocupado: false,
-  selecciones: {}, arrastre: null, movimientoPendiente: null };
+  selecciones: {}, arrastre: null, movimientoPendiente: null, soloEspeciales: false };
 const memoria = "horario-organizador.demo.v1";
 const hora = (minutos) => String(Math.floor(minutos / 60)).padStart(2, "0") + ":" + String(minutos % 60).padStart(2, "0");
 const escapar = (texto) => String(texto ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function ejemplo(tipo) {
+  if (tipo === "especiales") return EscenarioAulasEspeciales.crear(EscenarioMasivo.crearAleatorio(EscenarioMasivo.crear(ejemploSesentaSesiones())));
   if (tipo === "aleatorio") return EscenarioMasivo.crearAleatorio(EscenarioMasivo.crear(ejemploSesentaSesiones()), Number($("#semillaEscenario").value));
   if (tipo === "masivo") return EscenarioMasivo.crear(ejemploSesentaSesiones());
   if (tipo === "sesenta") return ejemploSesentaSesiones();
@@ -135,6 +136,9 @@ function cambiarEjemplo() {
       franjas: [1, 2, 3, 4, 5].map((dia) => ({ dia, inicioMin: 480, finMin: 510 })) });
   }
   $("#datos").value = JSON.stringify(datos, null, 2);
+  $("#alcanceSimulacion").textContent = datos.reglasAulas ?
+    "Se respetan disponibilidad, grupos y ocupación de aulas. Las aulas especiales requieren permiso de curso y profesor." :
+    "Se respetan disponibilidad y grupos docentes. El ejemplo incluye los almuerzos P/S de 30 minutos. Aulas, equipos y alumnos son informativos.";
 }
 
 async function api(ruta, metodo = "GET", cuerpo, profesorId = null) {
@@ -177,6 +181,7 @@ function actualizarControles() {
   $("#generar").disabled = estado.ocupado || !estado.datos;
   $("#cambiarUsuario").disabled = estado.ocupado;
   $("#recargar").disabled = estado.ocupado;
+  $("#filtrarEspeciales").disabled = estado.ocupado;
   $("#guardarDisponibilidad").disabled = estado.ocupado;
   $("#grilla").classList.toggle("is-busy", estado.ocupado);
   $("#guardarArrastre").disabled = estado.ocupado;
@@ -210,7 +215,8 @@ async function buscarCatalogoExistente(entrada) {
     const profesores = entrada.profesores.map((p) => docentes.profesores.find((d) => d.categoriaId === categoria && d.nombre === p.nombre));
     const cursos = entrada.cursos.map((c) => materias.cursos.find((m) => m.categoriaId === categoria &&
       (m.codigo === c.codigo || m.codigo.startsWith(c.codigo + "-"))));
-    if (profesores.every(Boolean) && cursos.every(Boolean)) return { profesores, cursos };
+    if (profesores.every(Boolean) && (cursos.every(Boolean) ||
+      (entrada.ampliarCatalogo && cursos.slice(0, entrada.cursosBase).every(Boolean)))) return { profesores, cursos };
   }
   throw new Error("Carga primero el escenario de 119 profesores para reutilizar sus profesores y cursos.");
 }
@@ -224,7 +230,7 @@ async function cargarEscenario() {
   const catalogo = entrada.reutilizarCatalogo ? await buscarCatalogoExistente(entrada) : null;
   const categoria = catalogo ? { id: catalogo.profesores[0].categoriaId } : await api("/categorias", "POST", { nombre: "Prueba " + sufijo });
   let configuracion = await api("/configuracion", "PUT", { ...entrada.configuracion,
-    organizacionDocente: null, periodoId });
+    organizacionDocente: null, politicaAulas: null, periodoId });
   const aulas = [];
   for (const aula of entrada.aulas) {
     const guardada = await api("/aulas", "POST", { ...aula, codigo: aula.codigo + "-" + sufijo, tipo: aula.tipo + "-" + sufijo });
@@ -234,7 +240,7 @@ async function cargarEscenario() {
   const sesiones = [];
   for (const curso of entrada.cursos) {
     mensaje("Registrando cursos: " + (cursos.length + 1) + " de " + entrada.cursos.length + "…");
-    const guardado = catalogo ? catalogo.cursos[cursos.length] : await api("/cursos", "POST", { codigo: curso.codigo + "-" + sufijo, nombre: curso.nombre, categoriaId: categoria.id });
+    const guardado = catalogo?.cursos[cursos.length] || await api("/cursos", "POST", { codigo: curso.codigo + "-" + sufijo, nombre: curso.nombre, categoriaId: categoria.id });
     cursos.push({ ...guardado, etiqueta: curso.codigo });
     const seccion = await api("/cursos/" + guardado.id + "/secciones", "POST", {
       periodoId, codigo: curso.codigo + "-A", matriculados: curso.matriculados, grupos: curso.grupos,
@@ -256,7 +262,14 @@ async function cargarEscenario() {
     }
   }
   if (entrada.configuracion.organizacionDocente) {
+    const politicaAulas = entrada.reglasAulas ? {
+      aulasDisponibles: entrada.reglasAulas.aulasDisponiblesIndices.map((i) => aulas[i].id),
+      cursosEspeciales: entrada.reglasAulas.cursosEspecialesIndices.map((i) => cursos[i].id),
+      aulasEspeciales: entrada.reglasAulas.aulasEspeciales.map((a) => ({ aulaId: aulas[a.aulaIndice].id,
+        permisos: a.permisos.map((p) => ({ cursoId: cursos[p.cursoIndice].id, profesorId: profesores[p.profesorIndice].id })) })),
+    } : null;
     configuracion = await api("/configuracion", "PUT", { ...entrada.configuracion, periodoId,
+      politicaAulas,
       organizacionDocente: { ...entrada.configuracion.organizacionDocente,
         profesores: GruposDocentes.repartir(profesores).map((p) => ({ profesorId: p.id, ...p.grupo })) } });
   }
@@ -281,8 +294,18 @@ function pintarDatos() {
   $("#resumenDatos").textContent = datos.profesores.length + " profesores · " + datos.cursos.length + " cursos · " + datos.sesiones.length + " sesiones · " + datos.aulas.length + " aulas";
   if (datos.prueba) $("#resumenDatos").textContent += " · " + datos.prueba.cantidadM + " M / " + datos.prueba.cantidadN +
     " N · " + datos.prueba.cantidadLMV + " LMV / " + datos.prueba.cantidadMJS + " MJS · " +
-    (datos.prueba.tipo === "aleatorio" ? "Semilla " + datos.prueba.semilla + " · Sin conflictos preparados" : datos.prueba.conflictos.length + " casos de conflicto");
-  if (datos.reutilizoCatalogo) $("#resumenDatos").textContent += " · Mismos profesores y cursos";
+    (datos.prueba.tipo === "especiales" ? datos.prueba.cursosEspeciales + " cursos en aulas especiales" :
+      datos.prueba.tipo === "aleatorio" ? "Semilla " + datos.prueba.semilla + " · Sin conflictos preparados" : datos.prueba.conflictos.length + " casos de conflicto");
+  if (datos.reutilizoCatalogo) $("#resumenDatos").textContent += datos.prueba?.tipo === "especiales" ?
+    " · Mismos profesores · Catálogo ampliado" : " · Mismos profesores y cursos";
+  $("#politicaAulasPanel").hidden = !datos.configuracion.politicaAulas;
+  const politica = datos.configuracion.politicaAulas;
+  $("#permisosAulas").innerHTML = politica ? politica.aulasEspeciales.map((a) => {
+    const sala = datos.aulas.find((s) => s.id === a.aulaId);
+    return '<details><summary>' + escapar(sala?.etiqueta || sala?.codigo) + '</summary><ul>' + a.permisos.map((p) =>
+      '<li>' + escapar(datos.cursos.find((c) => c.id === p.cursoId)?.nombre) + ' · ' +
+      escapar(datos.profesores.find((d) => d.id === p.profesorId)?.nombre) + '</li>').join('') + '</ul></details>';
+  }).join('') : '';
   $("#timeout").value = datos.configuracion.timeoutSeg;
   $("#pesoHueco").value = datos.configuracion.pesos.hueco;
   $("#conexion").textContent = "Haskell + SQLite + Prolog";
@@ -338,6 +361,12 @@ function pintarResultado() {
   $("#metricas").hidden = !h;
   $("#puntajePanel").hidden = !h;
   $("#recargar").hidden = !h;
+  const tieneEspeciales = !!h?.configuracion.politicaAulas?.aulasEspeciales.length;
+  if (!tieneEspeciales) estado.soloEspeciales = false;
+  $("#filtrarEspeciales").hidden = !tieneEspeciales;
+  $("#filtrarEspeciales").setAttribute("aria-pressed", String(estado.soloEspeciales));
+  $("#filtrarEspeciales").textContent = estado.soloEspeciales ? "Mostrar todas las aulas" : "Solo aulas especiales";
+  $("#filtroInfo").hidden = !estado.soloEspeciales;
   $("#ayudaEdicion").hidden = !h || !esCoordinador;
   $("#pendientesPanel").hidden = !h;
   $("#conflictosPanel").hidden = !h || !h.violaciones.length;
@@ -363,7 +392,9 @@ function pintarResultado() {
     $("#resultadoInfo").textContent += " · " + fuera + " sesiones en turno contrario";
   }
   const persona = esCoordinador ? null : estado.datos.profesores[estado.usuario].id;
-  const asignaciones = h.asignaciones.filter((a) => !persona || a.profesorId === persona);
+  const asignaciones = asignacionesVisibles();
+  $("#filtroInfo").textContent = "Solo laboratorios y salas de cómputo: " + asignaciones.length +
+    " sesiones en esta vista. Los indicadores muestran los totales del horario completo.";
   const config = h.configuracion;
   const diasActivos = config.diasActivos;
   const cabecera = "<thead><tr><th>Hora</th>" + diasActivos.map((d) => "<th>" + dias[d - 1] + "</th>").join("") + "</tr></thead>";
@@ -416,6 +447,13 @@ function claveCelda(dia, inicio) {
   return estado.horario.id + ":" + dia + ":" + inicio;
 }
 
+function asignacionesVisibles() {
+  const profesor = estado.datos.profesores[estado.usuario];
+  const especiales = new Set(estado.horario.configuracion.politicaAulas?.aulasEspeciales.map((a) => a.aulaId) ?? []);
+  return estado.horario.asignaciones.filter((a) => (!profesor || a.profesorId === profesor.id) &&
+    (!estado.soloEspeciales || especiales.has(a.aulaId)));
+}
+
 function sesionesEnCelda(asignaciones, dia, inicio) {
   const finCelda = inicio + estado.horario.configuracion.turnoMin;
   return asignaciones.filter((a) => {
@@ -431,6 +469,8 @@ function tarjetaSesion(clase, { inicioCelda = clase.inicioMin, arrastrable = fal
   const continua = clase.inicioMin < inicioCelda;
   const grupo = estado.horario.configuracion.organizacionDocente?.profesores.find((p) => p.profesorId === clase.profesorId);
   const fuera = GruposDocentes.contrario(estado.horario.configuracion, clase.profesorId, clase.dia, clase.inicioMin, sesion.duracionMin);
+  const politica = estado.horario.configuracion.politicaAulas;
+  const aula = estado.datos.aulas.find((a) => a.id === clase.aulaId);
   return '<button type="button" class="class-card' + (clase.fijada ? " fixed" : "") +
     (conflicto ? " conflict" : "") + (continua ? " continued" : "") + '" ' + atributo + '="' + clase.sesionId +
     '" draggable="' + arrastrable + '" data-inicio-celda="' + inicioCelda + '"' +
@@ -438,7 +478,8 @@ function tarjetaSesion(clase, { inicioCelda = clase.inicioMin, arrastrable = fal
     (continua ? "Continúa " : "") + escapar(sesion.curso) + "<small>" + hora(clase.inicioMin) + "–" +
     hora(clase.inicioMin + sesion.duracionMin) + "</small><small>" + escapar(profesor?.nombre) +
     (clase.fijada ? " · Fijada" : "") + "</small>" + (grupo ? '<small>' + escapar(grupo.turno + " · " + grupo.dias + " · " + grupo.subgrupo) +
-      (fuera ? " · Turno contrario" : "") + '</small>' : "") + "</button>";
+      (fuera ? " · Turno contrario" : "") + '</small>' : "") +
+    (politica ? '<small>' + escapar(aula?.etiqueta || aula?.codigo) + '</small>' : '') + "</button>";
 }
 
 function seleccionarSesion(clase) {
@@ -454,9 +495,7 @@ function seleccionarSesion(clase) {
 
 function elegirSesionHora(dia, inicio) {
   if (estado.ocupado) return;
-  const profesor = estado.datos.profesores[estado.usuario];
-  const visibles = estado.horario.asignaciones.filter((a) => !profesor || a.profesorId === profesor.id);
-  const clases = sesionesEnCelda(visibles, dia, inicio);
+  const clases = sesionesEnCelda(asignacionesVisibles(), dia, inicio);
   const elegida = estado.selecciones[claveCelda(dia, inicio)] || clases[0]?.sesionId;
   $("#tituloSesionesHora").textContent = "Sesiones del " + dias[dia - 1].toLowerCase() + " a las " + hora(inicio);
   $("#listaSesionesHora").innerHTML = clases.map((clase) =>
@@ -620,6 +659,10 @@ $("#cargar").addEventListener("click", () => ejecutar(cargarEscenario));
 $("#generar").addEventListener("click", () => ejecutar(generar));
 $("#cambiarUsuario").addEventListener("click", () => ejecutar(cambiarUsuario));
 $("#recargar").addEventListener("click", () => ejecutar(() => abrirHorario(estado.horario.id)));
+$("#filtrarEspeciales").addEventListener("click", () => {
+  estado.soloEspeciales = !estado.soloEspeciales;
+  pintarResultado();
+});
 $("#cerrarEditor").addEventListener("click", () => $("#editar").close());
 $("#simular").addEventListener("click", () => ejecutar(() => cambiarSesion(true)));
 $("#formEditar").addEventListener("submit", (event) => { event.preventDefault(); ejecutar(() => cambiarSesion(false)); });

@@ -46,6 +46,7 @@
         "finDiaMin": { "$ref": "#/$defs/fin" },
         "turnoMin": { "enum": [30, 45, 50, 60, 90] },
         "organizacionDocente": { "oneOf": [{ "$ref": "#/$defs/organizacionDocente" }, { "type": "null" }] },
+        "politicaAulas": { "oneOf": [{ "$ref": "#/$defs/politicaAulas" }, { "type": "null" }] },
         "recesos": { "type": "array", "items": { "$ref": "#/$defs/intervalo" } },
         "pesos": { "$ref": "#/$defs/pesos" },
         "toleranciaHuecoMin": { "$ref": "#/$defs/cantidad" },
@@ -54,6 +55,26 @@
       },
       "required": ["dias", "inicioDiaMin", "finDiaMin", "turnoMin", "recesos", "pesos", "toleranciaHuecoMin", "consecutivoMaxMin", "timeoutSeg"],
       "additionalProperties": false
+    },
+    "permisoAula": {
+      "type": "object",
+      "properties": { "cursoId": { "$ref": "#/$defs/id" }, "profesorId": { "$ref": "#/$defs/id" } },
+      "required": ["cursoId", "profesorId"], "additionalProperties": false
+    },
+    "aulaEspecial": {
+      "type": "object",
+      "properties": { "aulaId": { "$ref": "#/$defs/id" },
+        "permisos": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/permisoAula" } } },
+      "required": ["aulaId", "permisos"], "additionalProperties": false
+    },
+    "politicaAulas": {
+      "type": "object",
+      "properties": {
+        "aulasDisponibles": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "cursosEspeciales": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "aulasEspeciales": { "type": "array", "items": { "$ref": "#/$defs/aulaEspecial" } }
+      },
+      "required": ["aulasDisponibles", "cursosEspeciales", "aulasEspeciales"], "additionalProperties": false
     },
     "grupoDocente": {
       "type": "object",

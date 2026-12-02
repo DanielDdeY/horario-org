@@ -13,7 +13,7 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Domain.Tipos
-import Adapters.Sqlite.Codificacion (organizacionAJson)
+import Adapters.Sqlite.Codificacion (organizacionAJson, politicaAulasAJson)
 import UseCases.Solver
 
 codificarSolicitud :: SolicitudSolver -> BS.ByteString
@@ -38,6 +38,7 @@ codificarSolicitud solicitud = Lazy.toStrict $ encode $ object
     , "consecutivoMaxMin" .= consecutivoMaxMin config
     , "timeoutSeg" .= timeoutSeg config
     , "organizacionDocente" .= fmap organizacionAJson (organizacionDocente config)
+    , "politicaAulas" .= fmap politicaAulasAJson (politicaAulas config)
     ]
   , "profesores" .=
     [ object ["id" .= idProfesor docente, "cursosAptos" .= map idCurso (Set.toAscList materias)]

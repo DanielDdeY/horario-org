@@ -13,7 +13,7 @@ import Adapters.Api.Trabajos (nuevoEjecutor, reanudar)
 import Adapters.Sqlite.Conexion (BaseDatos (..))
 import Adapters.Sqlite.Migraciones (migrar)
 import Adapters.Sqlite.Repositorio (repositorioSqlite)
-import Adapters.Sqlite.Codificacion (organizacionAJson)
+import Adapters.Sqlite.Codificacion (organizacionAJson, politicaAulasAJson)
 import Adapters.Sqlite.Trabajos
 import Adapters.Sqlite.Usuarios (crearCoordinador)
 import Control.Concurrent (threadDelay)
@@ -261,6 +261,47 @@ main = hspec $ do
       map (.! "duracionMin") (arreglo (cuerpoJson r .! "sesiones")) `shouldBe` [Number 60]
 
   describe "Repositorio SQLite (puerto de M2)" $ do
+    it "persiste la política de aulas en configuración e instantáneas de horarios" $ do
+      (e, app) <- prepararEscenario
+      let politica = PoliticaAulas [AulaId (aulaEsc e)] [CursoId (cursoEsc e)]
+            [AulaEspecial (AulaId (aulaEsc e)) [PermisoAula (CursoId (cursoEsc e)) (ProfesorId (profesorAna e))]]
+          Object base = configuracionPrueba
+      guardada <- pedir app methodPut "/configuracion" (Just (tokenCoord e))
+        (Just (Object (KeyMap.insert "politicaAulas" (politicaAulasAJson politica) base)))
+      codigo guardada `shouldBe` 200
+      let repo = repositorioSqlite (bdEsc e)
+      Right contexto <- cargarContexto repo (PeriodoId 20261)
+      politicaAulas (configuracion contexto) `shouldBe` Just politica
+      Right detalle <- crearHorarioVacio repo (PeriodoId 20261)
+      let identificador = horarioId (horarioDetallado detalle)
+      Right horario <- buscarHorario repo identificador
+      politicaAulas (configuracionHorario (datosHorario horario)) `shouldBe` Just politica
+      consulta <- pedir app methodGet "/configuracion?periodoId=20261" (Just (tokenCoord e)) Nothing
+      cuerpoJson consulta .! "politicaAulas" `shouldBe` politicaAulasAJson politica
+
+    it "detecta cruces de aula y permisos de curso-profesor incluso con docentes habilitados" $ do
+      (e, _) <- prepararEscenario
+      Right contexto <- cargarContexto (repositorioSqlite (bdEsc e)) (PeriodoId 20261)
+      let sala = AulaId (aulaEsc e)
+          docente = ProfesorId (profesorAna e)
+          otro = ProfesorId (profesorBeto e)
+          curso = CursoId (cursoEsc e)
+          disponibles = [Franja Lunes (Intervalo 480 720)]
+          config = (configuracion contexto) {politicaAulas = Just (PoliticaAulas [sala] [] [])}
+          revisado = contexto {configuracion = config, profesores =
+            [if profesorId p == otro then p {cursosAprobados = [curso]} else p | p <- profesores contexto],
+            horariosDocentes = HorarioDocente otro curso (PeriodoId 20261) disponibles Aprobado : horariosDocentes contexto}
+          primera = Asignacion (ubicar e (sesion1 e) Lunes 480) False AsignacionAutomatica
+          segunda = Asignacion ((ubicar e (sesion2 e) Lunes 480) {profesorAsignado = otro}) False AsignacionAutomatica
+          horario = DatosHorario config Borrador HorarioManual Nothing [primera, segunda] []
+      map reglaViolada (violacionesDuras (validarHorario revisado [] horario)) `shouldBe` [H02]
+      let especial = config {politicaAulas = Just (PoliticaAulas [sala] [curso] [AulaEspecial sala [PermisoAula curso docente]])}
+          revision = validarHorario (revisado {configuracion = especial}) [] (horario {configuracionHorario = especial})
+      map reglaViolada (violacionesDuras revision) `shouldContain` [H12]
+      let sinAula = especial {politicaAulas = Just (PoliticaAulas [sala] [curso] [AulaEspecial sala []])}
+          vacio = DatosHorario sinAula Borrador HorarioManual Nothing [] [SesionId (sesion1 e), SesionId (sesion2 e)]
+      map reglaDelMotivo (diagnosticarPendientes (revisado {configuracion = sinAula}) vacio) `shouldBe` [Just H12, Just H12]
+
     it "carga el contexto del período y rechaza un período sin configuración" $ do
       (e, _) <- prepararEscenario
       let repo = repositorioSqlite (bdEsc e)

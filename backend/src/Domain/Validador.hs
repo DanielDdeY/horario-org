@@ -19,6 +19,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Domain.Disponibilidad
 import Domain.GruposDocentes
+import Domain.AulasEspeciales
 import Domain.Tipos
 
 data CodigoProblema
@@ -76,6 +77,13 @@ validarContexto contexto =
   | Just plan <- [organizacionDocente config]
   , not (organizacionValida plan) || any ((`Set.notMember` idsDocentes) . profesorDelGrupo) (gruposDocentes plan)
   ] ++
+  [ ProblemaHorario ConfiguracionInvalida "La política de aulas contiene permisos o referencias inválidas."
+  | Just plan <- [politicaAulas config]
+  , not (politicaValida plan) || any (`Set.notMember` idsAulas) (aulasDisponibles plan) ||
+    any (`Set.notMember` idsCursos) (cursosEspeciales plan) ||
+    any (\r -> Set.notMember (profesorDelPermiso r) idsDocentes || Set.notMember (cursoDelPermiso r) idsCursos)
+        (concatMap permisosDelAula (permisosAulasEspeciales plan))
+  ] ++
   concat
     [ validarIds "profesor" [i | ProfesorId i <- map profesorId docentes]
     , validarIds "curso" [i | CursoId i <- map cursoId materias]
@@ -114,6 +122,7 @@ validarContexto contexto =
     seccionesPeriodo = filter ((== periodo) . periodoSeccion) (secciones contexto)
     catalogo = sesionesDelPeriodo contexto
     idsDocentes = Set.fromList (map profesorId docentes)
+    idsAulas = Set.fromList (map aulaId (aulas contexto))
     idsCursos = Set.fromList (map cursoId materias)
     pesosConfig = pesos config
     configValida =
@@ -184,11 +193,12 @@ armarClases contexto existentes = (duplicados ++ faltantes, clases)
         _ -> (ProblemaHorario ReferenciaInvalida
                ("La asignación refiere a una sesión, aula o profesor desconocido: " <> mostrar asignada) : errores, validas)
 
-reglasEntre :: Clase -> Clase -> [(ReglaDura, Text)]
-reglasEntre a b
+reglasEntre :: Configuracion -> Clase -> Clase -> [(ReglaDura, Text)]
+reglasEntre config a b
   | diaAsignado ua /= diaAsignado ub = []
   | otherwise =
-      [ (H01, "El profesor dicta dos sesiones solapadas.") | cruzan && profesorAsignado ua == profesorAsignado ub ]
+      [ (H01, "El profesor dicta dos sesiones solapadas.") | cruzan && profesorAsignado ua == profesorAsignado ub ] ++
+      [ (H02, "Dos sesiones ocupan la misma aula a la vez.") | controlaAulas config && cruzan && aulaAsignada ua == aulaAsignada ub ]
   where
     ua = ubicacionClase a
     ub = ubicacionClase b
@@ -208,7 +218,10 @@ validarHorario contexto previas horario = EvaluacionHorario estructurales duras 
       [ (H08, "La clase no respeta la jornada, el turno o los recesos.")
       | not (respetaJornada config sesion (franjaClase clase)) ] ++
       [ (H11, "La clase queda fuera de los días, turnos o almuerzo del grupo docente.")
-      | not (respetaGrupo config (profesorAsignado (ubicacionClase clase)) (franjaClase clase)) ]
+      | not (respetaGrupo config (profesorAsignado (ubicacionClase clase)) (franjaClase clase)) ] ++
+      [ (H12, "El curso y el profesor no tienen permiso para el aula o el curso requiere un aula especial.")
+      | let u = ubicacionClase clase
+      , not (admiteAula config (cursoSeccion seccion) (profesorAsignado u) (aulaAsignada u)) ]
       where
         clave = (profesorAsignado (ubicacionClase clase), cursoSeccion seccion)
         franjas = Map.findWithDefault [] clave aprobacion
@@ -218,7 +231,7 @@ validarHorario contexto previas horario = EvaluacionHorario estructurales duras 
       [ Violacion codigo [sesionId (sesionClase clase)] detalle
       | clase <- clases, (codigo, detalle) <- reglasDe clase ] ++
       [ Violacion codigo [sesionId (sesionClase a), sesionId (sesionClase b)] detalle
-      | a : resto <- tails clases, b <- resto, (codigo, detalle) <- reglasEntre a b ]
+      | a : resto <- tails clases, b <- resto, (codigo, detalle) <- reglasEntre config a b ]
     fijadas = Set.fromList [sesionUbicada (ubicacion a) | a <- asignaciones horario, fijada a]
     comparables = filter ((`Set.notMember` fijadas) . sesionUbicada) previas
     puntaje = calcularPuntaje config comparables clases (length (sesionesPendientes contexto (asignaciones horario)))
@@ -268,6 +281,7 @@ diagnosticarPendientes contexto horario =
       | null franjas = motivo (Just H08) "La sesión no cabe en la jornada y los turnos activos."
       | null docentesConFranja = motivo (Just H03) "Los profesores habilitados carecen de una franja aprobada suficiente."
       | null docentesConGrupo = motivo (Just H11) "La disponibilidad no permite ubicar la sesión en los días y turnos del grupo, respetando su almuerzo."
+      | null candidatosConAula = motivo (Just H12) "No hay un aula permitida para el curso y sus profesores disponibles."
       | any null impedimentos = motivo Nothing "Hay candidatos compatibles. La sesión quedó pendiente en el resultado."
       | otherwise = case foldr1 Set.intersection impedimentos of
           comunes | Set.null comunes -> motivo Nothing "Los candidatos compiten por varios recursos con las sesiones asignadas."
@@ -288,11 +302,10 @@ diagnosticarPendientes contexto horario =
                                                , franja <- franjas, cubreFranja disponibles franja]
         docentesConGrupo = [(profesor, franja) | (profesor, franja) <- docentesConFranja,
                                                 respetaGrupo config profesor franja]
+        candidatosConAula =
+          [ Clase (UbicacionSesion (sesionId sesion) profesor (aulaId sala) dia desde) seccion sesion
+          | (profesor, Franja dia (Intervalo desde _)) <- docentesConGrupo, sala <- aulas contexto
+          , admiteAula config curso profesor (aulaId sala) ]
         impedimentos =
-          [ Set.fromList
-              [ H01 | establecida <- existentes
-                    , let u = ubicacionClase establecida
-                    , profesorAsignado u == profesor
-                    , diaAsignado u == dia
-                    , solapados intervaloCandidato (intervaloFranja (franjaClase establecida)) ]
-          | (profesor, Franja dia intervaloCandidato) <- docentesConGrupo ]
+          [ Set.fromList [codigo | establecida <- existentes, (codigo, _) <- reglasEntre config candidata establecida]
+          | candidata <- candidatosConAula ]

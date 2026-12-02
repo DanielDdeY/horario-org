@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/organizador.css">
   <script defer src="js/grupos-docentes.js"></script>
   <script defer src="js/escenario-masivo.js"></script>
+  <script defer src="js/escenario-aulas-especiales.js"></script>
   <script defer src="js/organizador.js"></script>
 </head>
 <body>
@@ -23,14 +24,15 @@
         <section class="panel" id="preparacion">
           <h2>Datos de prueba</h2>
           <label for="escenario">Escenario</label>
-          <select id="escenario"><option value="aleatorio" selected>119 profesores · totalmente aleatorio</option><option value="masivo">119 profesores · 70% M · 10 conflictos</option><option value="sesenta">111 sesiones · turnos y grupos docentes</option><option value="respaldo">Turno contrario para completar cursos</option><option value="completo">Sesiones con solución completa</option><option value="capacidad">Alumnos sin restricción de capacidad</option><option value="disponibilidad">Un curso sin disponibilidad</option><option value="grupos">Grupos de alumnos informativos</option></select>
+          <select id="escenario"><option value="especiales" selected>294 cursos · aulas especiales</option><option value="aleatorio">119 profesores · totalmente aleatorio</option><option value="masivo">119 profesores · 70% M · 10 conflictos</option><option value="sesenta">111 sesiones · turnos y grupos docentes</option><option value="respaldo">Turno contrario para completar cursos</option><option value="completo">Sesiones con solución completa</option><option value="capacidad">Alumnos sin restricción de capacidad</option><option value="disponibilidad">Un curso sin disponibilidad</option><option value="grupos">Grupos de alumnos informativos</option></select>
           <div id="sorteoPanel"><label for="semillaEscenario">Semilla del sorteo</label><input id="semillaEscenario" type="number" min="0" max="4294967295" step="1" value="30112026" required><button id="nuevoSorteo" type="button">Nuevo sorteo</button><p class="help">Cada semilla genera otras disponibilidades. Carga el escenario para organizarlo con los mismos profesores.</p></div>
           <p class="help">Cada carga crea un período independiente. Las franjas del ejemplo se registran como aprobadas.</p>
-          <p class="help">Se respetan disponibilidad y grupos docentes. El ejemplo incluye los almuerzos P/S de 30 minutos. Aulas, equipos y alumnos son informativos.</p>
+          <p id="alcanceSimulacion" class="help">Se respetan disponibilidad, grupos y ocupación de aulas. Las aulas especiales requieren permiso de curso y profesor.</p>
           <details><summary>Editar datos del escenario</summary><label for="datos">JSON del ejemplo</label><textarea id="datos" rows="18" spellcheck="false"></textarea></details>
           <button id="cargar" class="primary" type="button">Cargar escenario</button>
           <div id="resumenDatos" class="data-summary">Carga un escenario para empezar.</div>
           <details id="gruposPanel" hidden><summary>Grupos y turnos docentes</summary><p class="help">Primero se usa el turno propio. El turno contrario solo se acepta para reducir las sesiones pendientes, respetando la disponibilidad aprobada.</p><div id="gruposDocentes"></div></details>
+          <details id="politicaAulasPanel" hidden><summary>Permisos de aulas especiales</summary><p class="help">Cada aula admite una sola clase a la vez. Los cursos especiales usan únicamente las aulas y profesores designados.</p><div id="permisosAulas"></div></details>
         </section>
         <section class="panel" id="generacion">
           <h2>Organizar</h2>
@@ -50,7 +52,8 @@
       </aside>
       <div class="results">
         <section class="panel result-panel">
-          <div class="section-heading"><div><h2>Horario generado</h2><p id="resultadoInfo" class="help">Las alternativas aparecerán aquí.</p></div><button id="recargar" type="button" hidden>Actualizar</button></div>
+          <div class="section-heading"><div><h2>Horario generado</h2><p id="resultadoInfo" class="help">Las alternativas aparecerán aquí.</p></div><div class="calendar-actions"><button id="filtrarEspeciales" type="button" aria-pressed="false" hidden>Solo aulas especiales</button><button id="recargar" type="button" hidden>Actualizar</button></div></div>
+          <p id="filtroInfo" class="help" role="status" hidden></p>
           <div id="alternativas" class="versions" aria-label="Alternativas"></div>
           <div id="metricas" class="metrics" hidden></div>
           <div id="vacio" class="empty"><span class="empty-grid" aria-hidden="true">▦</span><h3>Todo empieza con las disponibilidades.</h3><p>Carga un escenario y genera hasta cuatro versiones para compararlas.</p></div>

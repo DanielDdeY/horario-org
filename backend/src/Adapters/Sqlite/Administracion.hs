@@ -520,6 +520,10 @@ guardarConfiguracion bd config = operar bd $ \c -> do
   forM_ (organizacionDocente config) $ \plan ->
     execute c "INSERT INTO organizacion_docente (periodo_id, datos_json) VALUES (?, ?)"
       (p, TE.decodeUtf8 (BL.toStrict (encode (organizacionAJson plan))))
+  execute c "DELETE FROM politica_aulas WHERE periodo_id = ?" (Only p)
+  forM_ (politicaAulas config) $ \plan ->
+    execute c "INSERT INTO politica_aulas (periodo_id, datos_json) VALUES (?, ?)"
+      (p, TE.decodeUtf8 (BL.toStrict (encode (politicaAulasAJson plan))))
   maybe (Left (FalloBase "La configuración no se pudo releer.")) Right <$> leerConfiguracion c (PeriodoId p)
 
 -- | Mayor período con configuración.

@@ -12,6 +12,7 @@ library
     UseCases.Solver
     Domain.Disponibilidad
     Domain.GruposDocentes
+    Domain.AulasEspeciales
     Domain.Validador
     UseCases.Errores
     UseCases.Horarios

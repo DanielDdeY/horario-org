@@ -128,9 +128,27 @@ turno_contrario(C, P, Inicio, Fin, Contrario) :-
     ; Contrario = 0 ).
 
 aula_compatible(C, S, Aula) :-
-    ( solo_docentes(C) -> true
+    ( politica_aulas(C, Plan) ->
+        memberchk(Aula.id, Plan.aulasDisponibles),
+        ( memberchk(S.cursoId, Plan.cursosEspeciales) ->
+            member(Especial,Plan.aulasEspeciales), Especial.aulaId =:= Aula.id,
+            member(Permiso,Especial.permisos), Permiso.cursoId =:= S.cursoId, !
+        ; \+ (member(Especial,Plan.aulasEspeciales), Especial.aulaId =:= Aula.id) )
+    ; solo_docentes(C) -> true
     ; Aula.tipo =:= S.tipoAula, Aula.capacidad >= S.matriculados
     ).
+
+politica_aulas(C, Plan) :- get_dict(politicaAulas,C,Plan), is_dict(Plan).
+
+permiso_aula(C, S, P, R) :-
+    ( politica_aulas(C, Plan) ->
+        memberchk(R,Plan.aulasDisponibles),
+        ( memberchk(S.cursoId,Plan.cursosEspeciales) ->
+            member(A,Plan.aulasEspeciales), A.aulaId =:= R,
+            member(Permiso,A.permisos), Permiso.cursoId =:= S.cursoId,
+            Permiso.profesorId =:= P, !
+        ; \+ (member(A,Plan.aulasEspeciales), A.aulaId =:= R) )
+    ; true ).
 
 preparar(datos(C, Profesores, Franjas, Aulas, Fijas, Previas), S, Clave-Fila) :-
     Id = S.id,
@@ -150,7 +168,7 @@ preparar(datos(C, Profesores, Franjas, Aulas, Fijas, Previas), S, Clave-Fila) :-
               IdAula = Aula.id, permite(Fija, aulaId, IdAula)
             ), Salas0),
     sort(Salas0, SalasOrdenadas),
-    ( solo_docentes(C), SalasOrdenadas = [Primera|_] -> Salas = [Primera]
+    ( solo_docentes(C), \+ politica_aulas(C,_), SalasOrdenadas = [Primera|_] -> Salas = [Primera]
     ; Salas = SalasOrdenadas ),
     Curso = S.cursoId,
     (get_assoc(Curso, Franjas, DelCurso) -> true ; DelCurso = []),
@@ -159,6 +177,7 @@ preparar(datos(C, Profesores, Franjas, Aulas, Fijas, Previas), S, Clave-Fila) :-
             ( Salas \= [], S.duracionMin > 0, 0 is S.duracionMin mod C.turnoMin,
               member(F, DelCurso), P = F.profesorId, Dia = F.dia,
               get_assoc(P, Profesores, Profesor), memberchk(Curso, Profesor.cursosAptos),
+              once((member(SalaDisponible,Salas),permiso_aula(C,S,P,SalaDisponible))),
               memberchk(Dia, C.dias), permite(Fija, profesorId, P),
               permite(Fija, dia, Dia),
               primer_y_ultimo(C, S, F, Primero, Ultimo),
@@ -240,6 +259,7 @@ puede_mejorar(Max, M, Pendientes) :-
 
 ubicar(Horas, Salas, Previa, C, S, Dur, O, NuevaO, Clase) :-
     ( Previa = previa([D,T,P],R,I), memberchk([D,T,P], Horas), memberchk(R, Salas),
+      permiso_aula(C,S,P,R),
       I =:= C.inicioDiaMin+T*C.turnoMin,
       ocupar(C, O, S, Dur, D, T, P, ConDocente),
       ocupar_aula(C, ConDocente, Dur, D, T, R, NuevaO)
@@ -249,6 +269,7 @@ ubicar(Horas, Salas, Previa, C, S, Dur, O, NuevaO, Clase) :-
       list_to_fdset(Salas, DominioAula),
       R in_set DominioAula,
       labeling([], [R]),
+      permiso_aula(C,S,P,R),
       ocupar_aula(C, ConDocente, Dur, D, T, R, NuevaO),
       I is C.inicioDiaMin+T*C.turnoMin,
       Previa \== previa([D,T,P],R,I)
@@ -271,7 +292,7 @@ ocupar(C, O, S, Dur, D, T, P, NuevaO) :-
     foldl(reservar, Claves, ConSeccion, NuevaO).
 
 ocupar_aula(C, O, Dur, D, T, R, NuevaO) :-
-    ( solo_docentes(C) -> NuevaO = O
+    ( solo_docentes(C), \+ politica_aulas(C,_) -> NuevaO = O
     ; ocupar_aula_exclusiva(O, Dur, D, T, R, NuevaO) ).
 
 ocupar_aula_exclusiva(O, Dur, D, T, R, NuevaO) :-

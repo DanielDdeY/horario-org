@@ -14,9 +14,23 @@ Si varias sesiones coinciden en una celda, el botón con la cantidad y el signo 
 
 El objetivo actual es probar el algoritmo. El resultado proviene del motor Prolog ejecutado por Haskell y guardado en SQLite. Una respuesta factible indica que el límite de tiempo llegó antes de demostrar el óptimo.
 
+### Simulación de 294 cursos y aulas especiales
+
+En el encabezado del calendario, «Solo aulas especiales» filtra las clases de laboratorios y salas de cómputo, incluida la lista de sesiones de cada hora. «Mostrar todas las aulas» restaura la vista completa. Los indicadores conservan los totales del horario y el filtro no modifica las asignaciones ni la validación de espacios ocupados al arrastrar.
+
+La nueva opción predeterminada duplica los 147 cursos de la base aleatoria, manteniendo los 119 profesores, sus grupos y disponibilidad. Se amplía el catálogo con 147 ofertas nuevas y se duplican las sesiones de 432 a 864, todas de una hora. Se reutilizan los IDs de profesores y cursos existentes. Cada profesor conserva sus cursos y queda aprobado también para sus nuevas ofertas equivalentes. Los períodos anteriores se conservan.
+
+29 cursos, el entero más cercano al 10% de 294, requieren aulas especiales: 15 de laboratorio y 14 de cómputo. La prueba tiene seis aulas normales, dos laboratorios y dos salas de cómputo. Cada curso especial cuenta con un profesor designado, habilitado para el curso, y dos aulas permitidas de su categoría. El panel de permisos es una consulta de los datos de simulación, sin formularios administrativos.
+
+Con `configuracion.politicaAulas` activa, ninguna aula puede tener dos clases al mismo tiempo. Las aulas especiales exigen permiso explícito para la pareja curso-profesor. Un curso especial no puede pasar a un aula normal y un curso ordinario no puede entrar a una especial. Se usan solo las diez aulas del período, sin sumar aulas históricas. H04, H05, H07, H09 y H10 mantienen su estado anterior y S02 sigue en cero.
+
+La prueba real de diez segundos produjo cuatro versiones factibles con 461 asignadas, 403 pendientes y cero conflictos. Ubicó 81 de las 83 sesiones especiales. El diagnóstico de la primera versión contiene 148 pendientes H01, 48 H02 y 207 por competencia de varios recursos. El resultado es factible y no demuestra el óptimo.
+
+La instantánea está en `data/prueba-294-cursos-aulas-especiales.json`. En ella los cursos y profesores se referencian por índices de base cero dentro de `reglasAulas`; el cargador los transforma en los IDs reales de la API. Los permisos y la ocupación se implementan en el motor y también se validan en Haskell.
+
 ### Escenario totalmente aleatorio con los mismos profesores
 
-La opción predeterminada es «119 profesores · totalmente aleatorio». Conserva los profesores, los 147 cursos, las 432 sesiones de 60 minutos y sus grupos M/N, LMV/MJS y P/S. Vuelve a sortear toda la disponibilidad. No impone los diez casos de conflicto ni garantiza días de dos horas. Los posibles pendientes surgen de las franjas sorteadas y de las reglas vigentes. Los nombres de los cursos que contienen Conflicto se conservan como parte del catálogo anterior, sin forzar ya sus horarios.
+La opción «119 profesores · totalmente aleatorio» conserva los profesores, los 147 cursos, las 432 sesiones de 60 minutos y sus grupos M/N, LMV/MJS y P/S. Vuelve a sortear toda la disponibilidad. No impone los diez casos de conflicto ni garantiza días de dos horas. Los posibles pendientes surgen de las franjas sorteadas y de las reglas vigentes. Los nombres de los cursos que contienen Conflicto se conservan como parte del catálogo anterior, sin forzar ya sus horarios.
 
 La semilla inicial `30112026` produce 41 profesores con algún día de su grupo sin disponibilidad y 30 con algún día de exactamente dos horas. El sorteo decide de cero a dos intervalos por día y turno, con inicios en la grilla y duraciones de media hora a cuatro horas por intervalo, limitadas por la ventana y el almuerzo. Se fusionan las franjas solapadas o contiguas. Las franjas pueden ser de 30 minutos aunque las sesiones sigan durando 60, para probar disponibilidad que no alcanza.
 
@@ -83,6 +97,8 @@ Ambos comparten datos mediante `localStorage` (clave `horarioUTP.admin.state.v1`
 - `css/` tokens → base → componentes → específicos por página. Paleta blanco + verde definida en `css/tokens.css`.
 
 ## Pruebas
+    node tests/aulas-especiales.js                               # duplicación de carga y permisos
+    python frontend/tests/auditar-aulas-demo.py 20               # desde la raíz, audita el trabajo real indicado
     node tests/escenario-aleatorio.js                            # mismos profesores y sorteo libre
     node tests/escenario-masivo.js                               # 119 profesores y conflictos intencionales
     node tests/grupos-docentes.js                                # reparto y conservación de horas

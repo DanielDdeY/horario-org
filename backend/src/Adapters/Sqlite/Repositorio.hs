@@ -194,8 +194,13 @@ leerConfiguracion c (PeriodoId p) = do
         [] -> pure Nothing
         Only texto : _ -> Just <$> either (corrupto . Text.pack) pure
           (eitherDecodeStrict (TE.encodeUtf8 texto) >>= parseEither organizacionDeJson)
+      politicas <- query c "SELECT datos_json FROM politica_aulas WHERE periodo_id = ?" (Only p)
+      politica <- case politicas of
+        [] -> pure Nothing
+        Only texto : _ -> Just <$> either (corrupto . Text.pack) pure
+          (eitherDecodeStrict (TE.encodeUtf8 texto) >>= parseEither politicaAulasDeJson)
       pure (Just (Configuracion (PeriodoId p) diasDominio (Intervalo inicio fin) t
-        [Intervalo i f | (i, f) <- rs] (Pesos hueco pisoP edificioP estabilidad) tolerancia consecutivo tiempo plan))
+        [Intervalo i f | (i, f) <- rs] (Pesos hueco pisoP edificioP estabilidad) tolerancia consecutivo tiempo plan politica))
 
 -- | Contexto completo del período, o 'Nothing' si el período no tiene configuración.
 -- Las sesiones cerradas no forman parte del contexto.
